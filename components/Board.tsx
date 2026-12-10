@@ -37,7 +37,7 @@ export default function Board({
   }
 
   return (
-    <div className="relative grid aspect-square w-full grid-cols-11 grid-rows-11 gap-[3px] rounded-xl border border-slate-700 bg-slate-950 p-[3px] shadow-2xl">
+    <div className="relative grid aspect-square w-full grid-cols-11 grid-rows-11 gap-[2px] rounded-lg border border-slate-700 bg-slate-950 p-[2px] shadow-2xl sm:gap-[3px] sm:rounded-xl sm:p-[3px]">
       <div
         key="center"
         className="col-start-2 col-end-11 row-start-2 row-end-11 min-h-0 min-w-0 overflow-hidden rounded-lg border border-slate-700 bg-slate-900"

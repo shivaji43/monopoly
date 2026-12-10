@@ -25,6 +25,7 @@ export default function CenterConsole({
   canControl,
   onOpenManage,
   onOpenTrade,
+  onTogglePause,
 }: {
   game: GameState;
   dispatch: (a: GameAction) => void;
@@ -34,6 +35,7 @@ export default function CenterConsole({
   canControl: boolean;
   onOpenManage: () => void;
   onOpenTrade: () => void;
+  onTogglePause?: () => void;
 }) {
   const [rolling, setRolling] = useState(false);
   const p = game.players[game.currentPlayerIndex];
@@ -84,11 +86,21 @@ export default function CenterConsole({
             </div>
           </div>
         </div>
-        {game.settings.vacationCash && (
-          <div className="shrink-0 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
-            🏖️ Vacation Pot {fmt(game.vacationPot)}
-          </div>
-        )}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {game.settings.vacationCash && (
+            <div className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/40">
+              🏖️ Vacation Pot {fmt(game.vacationPot)}
+            </div>
+          )}
+          {onTogglePause && (
+            <button
+              onClick={onTogglePause}
+              className="rounded-md bg-slate-800 px-2 py-1 text-[11px] font-bold text-slate-200 sm:hidden"
+            >
+              {paused ? "▶ Resume" : "⏸ Pause"}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* dice + primary action */}

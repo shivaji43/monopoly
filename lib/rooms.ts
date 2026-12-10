@@ -202,6 +202,9 @@ function gameActionAllowed(room: Room, playerId: string, action: GameAction): bo
     case "BID":
     case "PASS_AUCTION":
       return action.playerId === playerId;
+    case "FORCE_END_TURN":
+      // any player's client may report that the turn clock expired
+      return true;
     default:
       return current.id === playerId;
   }

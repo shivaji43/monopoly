@@ -66,7 +66,6 @@ export default function RoomGame({
 
   const clockActive =
     game.settings.turnClock &&
-    myTurn &&
     !!current &&
     !current.isBot &&
     ACTIVE_PHASES.has(game.phase);
@@ -106,37 +105,47 @@ export default function RoomGame({
               key={`${game.turnCount}-${game.currentPlayerIndex}-${clockEpoch}`}
               seconds={TURN_SECONDS}
               paused={paused || !!pendingTrade}
-              onExpire={() => onSend({ kind: "pause", paused: true })}
+              onExpire={() =>
+                onSend({
+                  kind: "game",
+                  action: {
+                    type: "FORCE_END_TURN",
+                    turnToken: `${game.turnCount}-${game.currentPlayerIndex}`,
+                  },
+                })
+              }
             />
           )}
-          {!pendingTrade && game.phase !== "gameOver" && (
+          <div className="hidden items-center gap-2 sm:flex">
+            {!pendingTrade && game.phase !== "gameOver" && (
+              <button
+                onClick={() => {
+                  setCounterDraft(null);
+                  setTradeOpen(true);
+                }}
+                className="rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+              >
+                🔁 Trade
+              </button>
+            )}
             <button
-              onClick={() => {
-                setCounterDraft(null);
-                setTradeOpen(true);
-              }}
-              className="rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+              onClick={togglePause}
+              className={
+                paused
+                  ? "rounded-md bg-amber-500 px-3 py-1 text-sm font-bold text-slate-900 hover:bg-amber-400"
+                  : "rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+              }
             >
-              🔁 Trade
+              {paused ? "▶ Resume" : "⏸ Pause"}
             </button>
-          )}
-          <button
-            onClick={togglePause}
-            className={
-              paused
-                ? "rounded-md bg-amber-500 px-3 py-1 text-sm font-bold text-slate-900 hover:bg-amber-400"
-                : "rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
-            }
-          >
-            {paused ? "▶ Resume" : "⏸ Pause"}
-          </button>
-          <Link
-            href="/"
-            className="rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
-          >
-            Leave
-          </Link>
+          </div>
         </div>
+        <Link
+          href="/"
+          className="rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+        >
+          Leave
+        </Link>
       </header>
 
       {error && (
@@ -145,8 +154,8 @@ export default function RoomGame({
         </div>
       )}
 
-      <main className="flex flex-1 flex-col gap-4 p-4 lg:flex-row">
-        <div className="relative mx-auto w-full max-w-[min(100%,calc(100vh-120px))]">
+      <main className="flex flex-1 flex-col gap-2 p-1.5 sm:gap-4 sm:p-4 lg:flex-row">
+        <div className="relative mx-auto w-full max-w-full lg:max-w-[min(100%,calc(100vh-120px))]">
           <Board
             game={game}
             positions={positions}
@@ -158,6 +167,7 @@ export default function RoomGame({
                 busy={animating}
                 paused={paused}
                 canControl={myTurn}
+                onTogglePause={togglePause}
                 onOpenManage={() => setManageOpen(true)}
                 onOpenTrade={() => {
                   if (pendingTrade) return;

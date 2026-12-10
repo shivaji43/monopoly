@@ -28,12 +28,48 @@ function splitName(name: string): string[] {
   return [words.slice(0, mid).join(" "), words.slice(mid).join(" ")];
 }
 
-function nameFontSize(lines: string[]): number {
+function nameFontSize(lines: string[], compact = false): number {
   const longest = Math.max(...lines.map((l) => l.length), 1);
-  if (longest <= 6) return 10;
-  if (longest <= 8) return 9;
-  return 8;
+  if (compact) {
+    // phone tiles are ~32px wide, so every glyph counts
+    if (longest <= 4) return 9.5;
+    if (longest <= 5) return 9;
+    if (longest <= 6) return 8;
+    return 7.5;
+  }
+  if (longest <= 5) return 10;
+  if (longest <= 7) return 8.5;
+  if (longest <= 9) return 7.5;
+  return 7;
 }
+
+const CORNER_LABEL: Record<string, string> = {
+  start: "Start",
+  jail: "Passing By",
+  vacation: "Vacation",
+  gotoJail: "Go To Prison",
+};
+
+/** Short labels used on phone-sized tiles, where full names get clipped. */
+const MOBILE_NAME: Record<string, string> = {
+  Salvador: "Salv.",
+  Jerusalem: "Jeru.",
+  Frankfurt: "Frankf",
+  Shenzhen: "Shenzh",
+  Shanghai: "Shang.",
+  Toulouse: "Toul.",
+  Liverpool: "Liverp",
+  Manchester: "Manch.",
+  "San Francisco": "San Fran",
+  "TLV Airport": "TLV",
+  "MUC Airport": "MUC",
+  "JFK Airport": "JFK",
+  "CDG Airport": "CDG",
+  "Electric Company": "Power Co",
+  "Water Company": "Water Co",
+  "Passing By": "Pass By",
+  Vacation: "Vacay",
+};
 
 export default function Tile({
   tile,
@@ -56,21 +92,40 @@ export default function Tile({
     edgeStyle[widthKey] = (owner ? 5 : 3) as never;
   }
 
-  const lines = splitName(tile.name);
+  const desktopName = isCorner
+    ? (CORNER_LABEL[tile.type] ?? tile.name)
+    : tile.name;
+  const mobileName = MOBILE_NAME[desktopName] ?? desktopName;
+  const lines = splitName(desktopName);
+  const mobileLines = splitName(mobileName);
   const fontSize = nameFontSize(lines);
+  const mobileSize = nameFontSize(mobileLines, true);
 
-  const label = (size: number) => (
+  const label = (size: number, text: string[], visibility: string) => (
     <span
-      className="w-full px-0.5 text-center font-bold uppercase leading-[1.05] text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.65)]"
+      className={cn(
+        "w-full text-center font-semibold leading-[1.02] tracking-tight text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.7)]",
+        visibility,
+      )}
       style={{ fontSize: size }}
     >
-      {lines.map((line) => (
+      {text.map((line) => (
         <span key={line} className="block">
           {line}
         </span>
       ))}
     </span>
   );
+
+  /** Full name above the phone breakpoint, abbreviated name below it. */
+  const nameLabel = () => (
+    <>
+      {label(mobileSize, mobileLines, "sm:hidden")}
+      {label(fontSize, lines, "hidden sm:block")}
+    </>
+  );
+
+  const hasBottomStrip = isProperty && tile.type === "city" && buildings > 0;
 
   return (
     <div
@@ -84,32 +139,41 @@ export default function Tile({
       }}
       title={tile.name}
     >
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col items-center justify-center gap-px px-px sm:gap-0.5 sm:px-0.5",
+          hasBottomStrip ? "pb-[7px] sm:pb-0" : "sm:pb-0",
+        )}
+      >
         {isCorner ? (
           <>
-            <span className="text-base leading-none">
+            <span className="text-[11px] leading-none sm:text-base">
               {cornerIcons[tile.type] ?? "★"}
             </span>
-            {label(7.5)}
+            {nameLabel()}
           </>
         ) : tile.type === "treasure" || tile.type === "surprise" ? (
           <>
-            <span className="text-[13px] leading-none">
+            <span className="text-[15px] leading-none sm:text-[13px]">
               {tile.type === "treasure" ? "🎁" : "❓"}
             </span>
-            {label(fontSize)}
+            <span className="hidden sm:block">{nameLabel()}</span>
           </>
         ) : tile.type === "tax" ? (
           <>
-            <span className="text-[12px] leading-none">
+            <span className="text-[10px] leading-none sm:text-[12px]">
               {tile.taxKind === "income" ? "💸" : "💎"}
             </span>
-            {label(fontSize)}
+            {nameLabel()}
           </>
         ) : (
           <>
-            <div className="flex items-center gap-0.5 leading-none">
-              {tile.flag && <span className="text-[8px] leading-none">{tile.flag}</span>}
+            <div className="absolute left-0.5 top-0.5 flex items-center gap-0.5 leading-none sm:static sm:left-auto sm:top-auto">
+              {tile.flag && (
+                <span className="text-[8px] leading-none">
+                  {tile.flag}
+                </span>
+              )}
               {tile.type === "airport" && (
                 <span className="text-[8px] leading-none">✈️</span>
               )}
@@ -117,9 +181,9 @@ export default function Tile({
                 <span className="text-[8px] leading-none">⚡</span>
               )}
             </div>
-            {label(fontSize)}
+            {nameLabel()}
             {tile.price != null && (
-              <span className="text-[8px] font-semibold leading-none text-emerald-300">
+              <span className="text-[7px] font-semibold leading-none text-emerald-300 sm:text-[8px]">
                 ${tile.price}
               </span>
             )}
@@ -130,7 +194,12 @@ export default function Tile({
       {/* buildings sit on the owner-coloured strip at the bottom */}
       {isProperty && tile.type === "city" && (
         <div
-          className="flex h-[9px] w-full shrink-0 items-center justify-center gap-px"
+          className={cn(
+            "flex h-[6px] w-full shrink-0 items-center justify-center gap-px sm:h-[9px]",
+            buildings > 0
+              ? "absolute inset-x-0 bottom-0 sm:static"
+              : "absolute inset-x-0 bottom-0 opacity-0 sm:static sm:opacity-100",
+          )}
           style={{ background: owner ? owner.color : "transparent" }}
         >
           {buildings === 5 ? (

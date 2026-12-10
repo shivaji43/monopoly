@@ -3,6 +3,7 @@ import {
   BOARD_TILES,
   JAIL_INDEX,
   buildCardTape,
+  shuffle,
 } from "./board";
 import type {
   CardData,
@@ -85,6 +86,9 @@ export function netWorth(s: GameState, p: PlayerState): number {
 }
 
 function log(s: GameState, text: string, tone: "info" | "good" | "bad" | "neutral" = "info") {
+  // keep ids unique per game even if the module counter was reset (HMR, restores)
+  const last = s.log.length > 0 ? s.log[s.log.length - 1].id : 0;
+  if (last > logSeq) logSeq = last;
   s.log.push({ id: ++logSeq, text, tone });
 }
 
@@ -596,6 +600,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return declareBankruptcy(s);
     case "END_TURN":
       return endTurnManually(s);
+    case "FORCE_END_TURN":
+      return forceEndTurn(s, action.turnToken);
     case "DISMISS_CARD":
       return dismissCard(s);
     case "BUILD":
@@ -730,6 +736,43 @@ function endTurnManually(s: GameState): GameState {
   if (!canEnd) return s;
   endTurn(s);
   return s;
+}
+
+/** Timer expiry: resolve whatever is pending and pass the turn on. */
+function forceEndTurn(s: GameState, turnToken?: string): GameState {
+  if (s.phase === "gameOver") return s;
+  // Ignore stale or duplicated timeout reports for a turn that already ended.
+  const token = `${s.turnCount}-${s.currentPlayerIndex}`;
+  if (turnToken && turnToken !== token) return s;
+  switch (s.phase) {
+    case "debt":
+      return declareBankruptcy(s);
+    case "buyDecision": {
+      if (s.pendingTileIndex != null) {
+        log(s, `${current(s).name} runs out of time and skips the purchase.`, "neutral");
+      }
+      s.pendingTileIndex = null;
+      continueTurn(s);
+      endTurn(s);
+      return s;
+    }
+    case "auction": {
+      log(s, "Time is up — the auction is resolved.", "neutral");
+      finishAuction(s);
+      endTurn(s);
+      return s;
+    }
+    case "card": {
+      s.drawnCard = null;
+      continueTurn(s);
+      endTurn(s);
+      return s;
+    }
+    default:
+      log(s, `${current(s).name} runs out of time.`, "neutral");
+      endTurn(s);
+      return s;
+  }
 }
 
 function dismissCard(s: GameState): GameState {
@@ -1173,8 +1216,9 @@ export function createInitialState(
   players: PlayerState[],
   settings: RoomSettings,
 ): GameState {
+  const seated = shuffle(players);
   const s: GameState = {
-    players: structuredClone(players),
+    players: structuredClone(seated),
     settings,
     currentPlayerIndex: 0,
     dice: [0, 0],
@@ -1198,6 +1242,7 @@ export function createInitialState(
     pendingTrade: null,
   };
   log(s, `Game started. Each player receives ${fmt(settings.startingCash)}.`, "info");
-  log(s, `Turn 1: ${players[0].name}.`, "neutral");
+  log(s, `Turn order: ${seated.map((p) => p.name).join(" → ")}.`, "neutral");
+  log(s, `Turn 1: ${seated[0].name}.`, "neutral");
   return s;
 }

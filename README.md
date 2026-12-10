@@ -24,6 +24,9 @@ A Richup-style Monopoly board game built with **Next.js (App Router) + TypeScrip
 The server is authoritative: dice are rolled on the server, and every action is validated there
 (turn ownership, trade ownership, auctions, …).
 
+Turn order is shuffled when the host starts the game. If a player's 3-minute turn clock
+runs out, the turn ends automatically and play passes to the next player (no manual pause needed).
+
 ## Local development
 
 ```bash

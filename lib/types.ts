@@ -203,6 +203,7 @@ export type GameAction =
   | { type: "PAY_DEBT" }
   | { type: "DECLARE_BANKRUPTCY" }
   | { type: "END_TURN" }
+  | { type: "FORCE_END_TURN"; turnToken?: string }
   | { type: "DISMISS_CARD" }
   | { type: "BUILD"; tileIndex: number }
   | { type: "SELL_BUILDING"; tileIndex: number }

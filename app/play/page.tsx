@@ -48,7 +48,12 @@ export default function LocalPlayPage() {
     paused || animating || tradeOpen || !!pendingTrade || !!counterDraft,
   );
 
-  const handleTimeout = useCallback(() => setPaused(true), []);
+  const handleTimeout = useCallback(() => {
+    dispatch({
+      type: "FORCE_END_TURN",
+      turnToken: `${game?.turnCount}-${game?.currentPlayerIndex}`,
+    });
+  }, [dispatch, game?.turnCount, game?.currentPlayerIndex]);
 
   const togglePause = useCallback(() => {
     if (paused) setClockEpoch((e) => e + 1);
@@ -149,8 +154,8 @@ export default function LocalPlayPage() {
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col gap-4 p-4 lg:flex-row">
-        <div className="relative mx-auto w-full max-w-[min(100%,calc(100vh-120px))]">
+      <main className="flex flex-1 flex-col gap-2 p-1.5 sm:gap-4 sm:p-4 lg:flex-row">
+        <div className="relative mx-auto w-full max-w-full lg:max-w-[min(100%,calc(100vh-120px))]">
           <Board
             game={game}
             positions={positions}
