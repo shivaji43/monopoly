@@ -169,7 +169,8 @@ export interface GameState {
   turnCount: number;
   hasRolled: boolean;
   lastMove: LastMove | null;
-  pendingTrade: PendingTrade | null;
+  /** Open offers, one per pending negotiation. Only `awaiting` may decide. */
+  pendingTrades: PendingTrade[];
 }
 
 export interface TradeProposal {
@@ -212,4 +213,4 @@ export type GameAction =
   | { type: "UNMORTGAGE"; tileIndex: number }
   | { type: "PROPOSE_TRADE"; trade: TradeProposal }
   | { type: "COUNTER_TRADE"; trade: TradeProposal; counterOf: number }
-  | { type: "RESPOND_TRADE"; playerId: string; accept: boolean };
+  | { type: "RESPOND_TRADE"; playerId: string; tradeId: number; accept: boolean };

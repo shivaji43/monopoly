@@ -27,6 +27,19 @@ The server is authoritative: dice are rolled on the server, and every action is 
 Turn order is shuffled when the host starts the game. If a player's 3-minute turn clock
 runs out, the turn ends automatically and play passes to the next player (no manual pause needed).
 
+### Trades
+
+- Any player can propose a trade at any time — no need to wait for a turn.
+- Only the player an offer is addressed to can **accept**, **reject** or **counter** it; a
+  counter flips the roles, so the original proposer becomes the only one who can answer it.
+  The server enforces this, so nobody can answer on someone else's behalf.
+- Offers are listed under **🔁 Trades** (right column on desktop, below the board on phones).
+  Close the popup with ✕ to decide later — the offer stays in the list until you answer it.
+- Bots answer offers automatically (they accept when they receive at least as much value as
+  they give away).
+- An offer disappears on its own once it can no longer be honoured — for example when a city
+  in the deal is sold or mortgaged, or the cash promised was spent.
+
 ## Local development
 
 ```bash

@@ -557,13 +557,10 @@ function transferAssetsTo(
   player.bankrupt = true;
   player.inJail = false;
   player.turnsSkipped = 0;
-  if (
-    s.pendingTrade &&
-    (s.pendingTrade.proposal.proposerId === player.id ||
-      s.pendingTrade.proposal.partnerId === player.id)
-  ) {
-    s.pendingTrade = null;
-  }
+  s.pendingTrades = s.pendingTrades.filter(
+    (t) =>
+      t.proposal.proposerId !== player.id && t.proposal.partnerId !== player.id,
+  );
   log(
     s,
     creditor
@@ -577,8 +574,20 @@ function transferAssetsTo(
 // Reducer
 // ---------------------------------------------------------------------------
 
+/** Drops offers that can no longer be honoured (sold cities, spent cash, ...). */
+function pruneTrades(s: GameState) {
+  if (s.pendingTrades.length === 0) return;
+  const stillValid = s.pendingTrades.filter((t) => validateTrade(s, t.proposal));
+  if (stillValid.length !== s.pendingTrades.length) s.pendingTrades = stillValid;
+}
+
 export function gameReducer(state: GameState, action: GameAction): GameState {
-  const s = structuredClone(state);
+  const s = applyAction(structuredClone(state), action);
+  pruneTrades(s);
+  return s;
+}
+
+function applyAction(s: GameState, action: GameAction): GameState {
   switch (action.type) {
     case "ROLL_DICE":
       return rollDice(s, action.dice);
@@ -619,7 +628,7 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case "COUNTER_TRADE":
       return proposeTrade(s, action.trade, action.counterOf);
     case "RESPOND_TRADE":
-      return respondTrade(s, action.playerId, action.accept);
+      return respondTrade(s, action.playerId, action.tradeId, action.accept);
     default:
       return s;
   }
@@ -1172,37 +1181,59 @@ function describeOffer(s: GameState, trade: TradeProposal): string {
 function proposeTrade(s: GameState, trade: TradeProposal, counterOf: number | null): GameState {
   if (s.phase === "gameOver") return s;
   if (!validateTrade(s, trade)) return s;
-  s.pendingTrade = {
+
+  if (counterOf != null) {
+    const original = s.pendingTrades.find((t) => t.id === counterOf);
+    // only the player who was asked may counter, and only on their own behalf
+    if (!original || original.awaiting !== trade.proposerId) return s;
+    s.pendingTrades = s.pendingTrades.filter((t) => t.id !== counterOf);
+  } else {
+    // a fresh offer replaces an older unanswered one between the same players
+    s.pendingTrades = s.pendingTrades.filter(
+      (t) =>
+        !(
+          t.proposal.proposerId === trade.proposerId &&
+          t.proposal.partnerId === trade.partnerId
+        ),
+    );
+  }
+
+  s.pendingTrades.push({
     id: ++tradeSeq,
     proposal: trade,
     awaiting: trade.partnerId,
     counterOf,
-  };
+  });
   log(s, describeOffer(s, trade), "info");
   return s;
 }
 
-function respondTrade(s: GameState, playerId: string, accept: boolean): GameState {
-  const pending = s.pendingTrade;
+function respondTrade(
+  s: GameState,
+  playerId: string,
+  tradeId: number,
+  accept: boolean,
+): GameState {
+  const pending = s.pendingTrades.find((t) => t.id === tradeId);
+  // only the player the offer was sent to may accept, reject or counter it
   if (!pending || pending.awaiting !== playerId) return s;
+
   const responder = s.players.find((p) => p.id === playerId);
   const proposer = s.players.find((p) => p.id === pending.proposal.proposerId);
+  s.pendingTrades = s.pendingTrades.filter((t) => t.id !== pending.id);
 
   if (accept) {
     if (!validateTrade(s, pending.proposal)) {
-      s.pendingTrade = null;
       log(s, "The trade is no longer valid and was cancelled.", "neutral");
       return s;
     }
     applyTrade(s, pending.proposal);
-    s.pendingTrade = null;
     log(
       s,
       `${responder?.name} accepted the trade with ${proposer?.name}.`,
       "good",
     );
   } else {
-    s.pendingTrade = null;
     log(s, `${responder?.name} declined the trade.`, "neutral");
   }
   return s;
@@ -1239,7 +1270,7 @@ export function createInitialState(
     turnCount: 1,
     hasRolled: false,
     lastMove: null,
-    pendingTrade: null,
+    pendingTrades: [],
   };
   log(s, `Game started. Each player receives ${fmt(settings.startingCash)}.`, "info");
   log(s, `Turn order: ${seated.map((p) => p.name).join(" → ")}.`, "neutral");

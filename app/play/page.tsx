@@ -6,6 +6,7 @@ import Board from "@/components/Board";
 import CenterConsole from "@/components/CenterConsole";
 import Lobby from "@/components/Lobby";
 import PlayerSidebar from "@/components/PlayerSidebar";
+import TradeInbox from "@/components/TradeInbox";
 import TurnClock from "@/components/TurnClock";
 import AuctionModal from "@/components/modals/AuctionModal";
 import CardModal from "@/components/modals/CardModal";
@@ -15,9 +16,11 @@ import PropertyModal from "@/components/modals/PropertyModal";
 import TileInfoModal from "@/components/modals/TileInfoModal";
 import TradeModal, { type CounterDraft } from "@/components/modals/TradeModal";
 import TradeOfferModal from "@/components/modals/TradeOfferModal";
+import type { PendingTrade } from "@/lib/types";
 import { useBotLoop } from "@/lib/useBotLoop";
 import { useGame } from "@/lib/useGame";
 import { useTokenAnimation } from "@/lib/useTokenAnimation";
+import { useTradeInbox } from "@/lib/useTradeInbox";
 
 const TURN_SECONDS = 180;
 const ACTIVE_PHASES = new Set([
@@ -40,13 +43,13 @@ export default function LocalPlayPage() {
   const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
   const [counterDraft, setCounterDraft] = useState<CounterDraft | null>(null);
 
-  const pendingTrade = game?.pendingTrade ?? null;
+  const humanId = game
+    ? (game.players.find((p) => !p.isBot && !p.bankrupt)?.id ?? null)
+    : null;
+  const { incoming, outgoing, activeTrade, open: reviewTrade, dismiss } =
+    useTradeInbox(game, humanId);
 
-  useBotLoop(
-    game,
-    dispatch,
-    paused || animating || tradeOpen || !!pendingTrade || !!counterDraft,
-  );
+  useBotLoop(game, dispatch, paused || animating || tradeOpen || !!counterDraft);
 
   const handleTimeout = useCallback(() => {
     dispatch({
@@ -83,17 +86,14 @@ export default function LocalPlayPage() {
 
   const current = game.players[game.currentPlayerIndex];
   const currentHumanId = !current.isBot ? current.id : null;
-  const humanId =
-    game.players.find((p) => !p.isBot && !p.bankrupt)?.id ?? null;
   const clockActive =
     game.settings.turnClock && !!currentHumanId && ACTIVE_PHASES.has(game.phase);
-  const clockPaused = paused || !!pendingTrade;
+  const clockPaused = paused;
 
-  const startCounter = () => {
-    if (!pendingTrade) return;
-    const t = pendingTrade.proposal;
+  const startCounter = (trade: PendingTrade) => {
+    const t = trade.proposal;
     setCounterDraft({
-      counterOf: pendingTrade.id,
+      counterOf: trade.id,
       partnerId: t.proposerId,
       giveCash: t.partnerCash,
       getCash: t.proposerCash,
@@ -124,7 +124,7 @@ export default function LocalPlayPage() {
               onExpire={handleTimeout}
             />
           )}
-          {humanId && game.phase !== "gameOver" && !pendingTrade && (
+          {humanId && game.phase !== "gameOver" && (
             <button
               onClick={() => {
                 setCounterDraft(null);
@@ -169,7 +169,6 @@ export default function LocalPlayPage() {
                 canControl={!current.isBot}
                 onOpenManage={() => setManageOpen(true)}
                 onOpenTrade={() => {
-                  if (pendingTrade) return;
                   setCounterDraft(null);
                   setTradeOpen(true);
                 }}
@@ -189,7 +188,30 @@ export default function LocalPlayPage() {
             </div>
           )}
         </div>
-        <aside className="w-full shrink-0 lg:w-80">
+        <aside className="flex w-full shrink-0 flex-col gap-2 lg:w-80 lg:gap-4">
+          <TradeInbox
+            game={game}
+            incoming={incoming}
+            outgoing={outgoing}
+            onReview={reviewTrade}
+            onAccept={(t) =>
+              dispatch({
+                type: "RESPOND_TRADE",
+                playerId: t.awaiting,
+                tradeId: t.id,
+                accept: true,
+              })
+            }
+            onReject={(t) =>
+              dispatch({
+                type: "RESPOND_TRADE",
+                playerId: t.awaiting,
+                tradeId: t.id,
+                accept: false,
+              })
+            }
+            onNegotiate={startCounter}
+          />
           <PlayerSidebar game={game} onSelectPlayer={setSelectedPlayer} />
         </aside>
       </main>
@@ -212,7 +234,7 @@ export default function LocalPlayPage() {
         <TradeModal
           game={game}
           dispatch={dispatch}
-          actorId={counterDraft && pendingTrade ? pendingTrade.awaiting : humanId}
+          actorId={humanId}
           initial={counterDraft}
           onClose={() => {
             setTradeOpen(false);
@@ -220,11 +242,13 @@ export default function LocalPlayPage() {
           }}
         />
       )}
-      {pendingTrade && !counterDraft && !tradeOpen && (
+      {activeTrade && !counterDraft && !tradeOpen && (
         <TradeOfferModal
           game={game}
+          trade={activeTrade}
           dispatch={dispatch}
-          onCounter={startCounter}
+          onCounter={() => startCounter(activeTrade)}
+          onDismiss={dismiss}
         />
       )}
       {selectedTile != null && (

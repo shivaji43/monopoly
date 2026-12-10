@@ -1,4 +1,4 @@
-import { nextBotAction } from "./ai";
+import { nextBotAction, pendingBotTradeAction } from "./ai";
 import { createInitialState, gameReducer } from "./engine";
 import type { GameAction, GameState, RoomSettings } from "./types";
 
@@ -82,7 +82,14 @@ function randomCode(): string {
   return code;
 }
 
+/** Rooms created before trades became a list still hold a single offer. */
+function normalizeGame<T extends GameState | null>(game: T): T {
+  if (game && !game.pendingTrades) game.pendingTrades = [];
+  return game;
+}
+
 function snapshotOf(room: Room): RoomSnapshot {
+  normalizeGame(room.game);
   return {
     code: room.code,
     hostId: room.hostId,
@@ -189,16 +196,26 @@ function gameActionAllowed(room: Room, playerId: string, action: GameAction): bo
   const me = game.players.find((p) => p.id === playerId);
   if (!me || me.bankrupt) return false;
   const current = game.players[game.currentPlayerIndex];
-  const awaiting = game.pendingTrade?.awaiting;
 
   switch (action.type) {
     case "PROPOSE_TRADE":
       return action.trade.proposerId === playerId && action.trade.partnerId !== playerId;
     case "COUNTER_TRADE":
-      return action.trade.proposerId === awaiting && game.pendingTrade != null;
+      // only the player an offer is waiting on may answer it, as themselves
+      return (
+        action.trade.proposerId === playerId &&
+        game.pendingTrades.some(
+          (t) => t.id === action.counterOf && t.awaiting === playerId,
+        )
+      );
     case "RESPOND_TRADE":
-      // any player may answer an offer addressed to a bot
-      return action.playerId === awaiting;
+      // only the addressed player may accept or reject
+      return (
+        action.playerId === playerId &&
+        game.pendingTrades.some(
+          (t) => t.id === action.tradeId && t.awaiting === playerId,
+        )
+      );
     case "BID":
     case "PASS_AUCTION":
       return action.playerId === playerId;
@@ -217,9 +234,8 @@ function scheduleBots(room: Room) {
   }
   if (room.status !== "playing" || room.paused || !room.game) return;
   if (room.game.phase === "gameOver") return;
-  if (room.game.pendingTrade) return;
 
-  const action = nextBotAction(room.game);
+  const action = pendingBotTradeAction(room.game) ?? nextBotAction(room.game);
   if (!action) return;
 
   room.botTimer = setTimeout(() => {
@@ -266,6 +282,7 @@ export async function handleRoomAction(
 ): Promise<{ ok: boolean; error?: string }> {
   const room = rooms.get(code);
   if (!room) return { ok: false, error: "Room not found" };
+  normalizeGame(room.game);
   const actor = room.players.find((p) => p.id === playerId && !p.isBot);
   if (!actor) return { ok: false, error: "Not in this room" };
   const isHost = playerId === room.hostId;

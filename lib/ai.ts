@@ -1,6 +1,6 @@
 import { BOARD_TILES } from "./board";
 import { countryCityIndices, ownerOf, ownsFullSet } from "./engine";
-import type { GameAction, GameState, PlayerState } from "./types";
+import type { GameAction, GameState, PendingTrade, PlayerState } from "./types";
 
 function randomDice(): [number, number] {
   return [
@@ -160,4 +160,48 @@ export function nextBotAction(s: GameState): GameAction | null {
     return auctionDecision(s, bidder);
   }
   return botStep(s);
+}
+
+// ---------------------------------------------------------------------------
+// Trades
+// ---------------------------------------------------------------------------
+
+function sideValue(props: number[], cash: number, pardons: number): number {
+  return (
+    cash +
+    pardons * 50 +
+    props.reduce((sum, idx) => sum + (BOARD_TILES[idx].price ?? 0), 0)
+  );
+}
+
+/** A bot accepts when it receives at least as much value as it gives away. */
+export function botAcceptsTrade(s: GameState, trade: PendingTrade): boolean {
+  const proposal = trade.proposal;
+  const received = sideValue(
+    proposal.proposerProperties,
+    proposal.proposerCash,
+    proposal.proposerPardons,
+  );
+  const given = sideValue(
+    proposal.partnerProperties,
+    proposal.partnerCash,
+    proposal.partnerPardons,
+  );
+  return received >= given;
+}
+
+/** Answers (accept/reject) an offer that is waiting on a bot, if any. */
+export function pendingBotTradeAction(s: GameState): GameAction | null {
+  if (s.phase === "gameOver") return null;
+  for (const trade of s.pendingTrades) {
+    const awaiting = s.players.find((p) => p.id === trade.awaiting);
+    if (!awaiting?.isBot) continue;
+    return {
+      type: "RESPOND_TRADE",
+      playerId: trade.awaiting,
+      tradeId: trade.id,
+      accept: botAcceptsTrade(s, trade),
+    };
+  }
+  return null;
 }

@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import Board from "@/components/Board";
 import CenterConsole from "@/components/CenterConsole";
 import PlayerSidebar from "@/components/PlayerSidebar";
+import TradeInbox from "@/components/TradeInbox";
 import TurnClock from "@/components/TurnClock";
 import AuctionModal from "@/components/modals/AuctionModal";
 import CardModal from "@/components/modals/CardModal";
@@ -15,8 +16,9 @@ import TileInfoModal from "@/components/modals/TileInfoModal";
 import TradeModal, { type CounterDraft } from "@/components/modals/TradeModal";
 import TradeOfferModal from "@/components/modals/TradeOfferModal";
 import type { RoomRequest, RoomSnapshot } from "@/lib/rooms";
-import type { GameAction } from "@/lib/types";
+import type { GameAction, PendingTrade } from "@/lib/types";
 import { useTokenAnimation } from "@/lib/useTokenAnimation";
+import { useTradeInbox } from "@/lib/useTradeInbox";
 
 const TURN_SECONDS = 180;
 const ACTIVE_PHASES = new Set([
@@ -49,7 +51,8 @@ export default function RoomGame({
   const [counterDraft, setCounterDraft] = useState<CounterDraft | null>(null);
 
   const paused = snapshot.paused;
-  const pendingTrade = game.pendingTrade;
+  const { incoming, outgoing, activeTrade, open: reviewTrade, dismiss } =
+    useTradeInbox(game, meId);
   const current = game.players[game.currentPlayerIndex];
   const me = game.players.find((p) => p.id === meId);
   const myTurn = current?.id === meId;
@@ -70,11 +73,10 @@ export default function RoomGame({
     !current.isBot &&
     ACTIVE_PHASES.has(game.phase);
 
-  const startCounter = () => {
-    if (!pendingTrade) return;
-    const t = pendingTrade.proposal;
+  const startCounter = (trade: PendingTrade) => {
+    const t = trade.proposal;
     setCounterDraft({
-      counterOf: pendingTrade.id,
+      counterOf: trade.id,
       partnerId: t.proposerId,
       giveCash: t.partnerCash,
       getCash: t.proposerCash,
@@ -104,7 +106,7 @@ export default function RoomGame({
             <TurnClock
               key={`${game.turnCount}-${game.currentPlayerIndex}-${clockEpoch}`}
               seconds={TURN_SECONDS}
-              paused={paused || !!pendingTrade}
+              paused={paused}
               onExpire={() =>
                 onSend({
                   kind: "game",
@@ -117,7 +119,7 @@ export default function RoomGame({
             />
           )}
           <div className="hidden items-center gap-2 sm:flex">
-            {!pendingTrade && game.phase !== "gameOver" && (
+            {game.phase !== "gameOver" && (
               <button
                 onClick={() => {
                   setCounterDraft(null);
@@ -170,7 +172,6 @@ export default function RoomGame({
                 onTogglePause={togglePause}
                 onOpenManage={() => setManageOpen(true)}
                 onOpenTrade={() => {
-                  if (pendingTrade) return;
                   setCounterDraft(null);
                   setTradeOpen(true);
                 }}
@@ -188,7 +189,30 @@ export default function RoomGame({
             </div>
           )}
         </div>
-        <aside className="w-full shrink-0 lg:w-80">
+        <aside className="flex w-full shrink-0 flex-col gap-2 lg:w-80 lg:gap-4">
+          <TradeInbox
+            game={game}
+            incoming={incoming}
+            outgoing={outgoing}
+            onReview={reviewTrade}
+            onAccept={(t) =>
+              dispatch({
+                type: "RESPOND_TRADE",
+                playerId: t.awaiting,
+                tradeId: t.id,
+                accept: true,
+              })
+            }
+            onReject={(t) =>
+              dispatch({
+                type: "RESPOND_TRADE",
+                playerId: t.awaiting,
+                tradeId: t.id,
+                accept: false,
+              })
+            }
+            onNegotiate={startCounter}
+          />
           <PlayerSidebar game={game} onSelectPlayer={setSelectedPlayer} />
         </aside>
       </main>
@@ -211,7 +235,7 @@ export default function RoomGame({
         <TradeModal
           game={game}
           dispatch={dispatch}
-          actorId={counterDraft && pendingTrade ? pendingTrade.awaiting : meId}
+          actorId={meId}
           initial={counterDraft}
           onClose={() => {
             setTradeOpen(false);
@@ -219,8 +243,14 @@ export default function RoomGame({
           }}
         />
       )}
-      {pendingTrade && !counterDraft && !tradeOpen && (
-        <TradeOfferModal game={game} dispatch={dispatch} onCounter={startCounter} />
+      {activeTrade && !counterDraft && !tradeOpen && (
+        <TradeOfferModal
+          game={game}
+          trade={activeTrade}
+          dispatch={dispatch}
+          onCounter={() => startCounter(activeTrade)}
+          onDismiss={dismiss}
+        />
       )}
       {selectedTile != null && (
         <TileInfoModal
