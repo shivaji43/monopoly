@@ -1,36 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🎩 Monopoly — World Tour
 
-## Getting Started
+A Richup-style Monopoly board game built with **Next.js (App Router) + TypeScript + Tailwind**.
 
-First, run the development server:
+## Play modes
+
+| URL | Mode |
+| --- | --- |
+| `/` | Create or join a private online room |
+| `/room/<code>` | A room (e.g. `/room/a7epns`) — share this link with friends |
+| `/play` | Local pass-and-play with bots (no server needed) |
+
+### Online rooms
+
+1. Open `/`, enter your name, press **Create a room**.
+2. Share the link `https://<your-host>/room/<code>` with friends.
+3. Each friend opens the link, enters a name and joins.
+4. The **first player (host)** can:
+   - toggle optional rules and starting cash,
+   - add bots,
+   - press **Start Game**.
+5. Everyone else sees the board live (Server-Sent Events) and can only act on their own turn.
+
+The server is authoritative: dice are rolled on the server, and every action is validated there
+(turn ownership, trade ownership, auctions, …).
+
+## Local development
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploying
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Rooms live in the server process memory, so the app must run as **one long-lived Node server**
+(with sticky sessions / a single instance). Serverless platforms that spin up isolated lambda
+instances per request (e.g. Vercel's default) will not keep rooms in sync.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Recommended hosts: **Railway, Render, Fly.io, a VPS, or any Docker host**.
 
-## Learn More
+### Docker
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+docker build -t monopoly .
+docker run -p 3000:3000 monopoly
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Railway / Render / Fly
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Build command: `pnpm install --frozen-lockfile && pnpm build`
+- Start command: `pnpm start`
+- Instance count: **1** (scale up only with sticky sessions and shared storage)
+- Rooms expire automatically 6 hours after the last activity.
 
-## Deploy on Vercel
+Then send your friends `https://<host>/room/<code>`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+app/
+  page.tsx                 landing (create / join room)
+  room/[code]/             room page: join form → lobby → game
+  play/                    local hot-seat game
+  api/rooms/               room REST + SSE endpoints
+components/                board, console, sidebar, modals
+lib/engine.ts              pure, deterministic game reducer
+lib/rooms.ts               server-side room store, bot loop, validation
+lib/types.ts               shared domain types
+```

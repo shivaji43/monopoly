@@ -22,6 +22,7 @@ export default function CenterConsole({
   dispatch,
   busy,
   paused,
+  canControl,
   onOpenManage,
   onOpenTrade,
 }: {
@@ -29,12 +30,14 @@ export default function CenterConsole({
   dispatch: (a: GameAction) => void;
   busy: boolean;
   paused: boolean;
+  /** true when this client may act for the current player */
+  canControl: boolean;
   onOpenManage: () => void;
   onOpenTrade: () => void;
 }) {
   const [rolling, setRolling] = useState(false);
   const p = game.players[game.currentPlayerIndex];
-  const isHuman = !p.isBot;
+  const isHuman = canControl;
   const phase = game.phase;
   const tileName = BOARD_TILES[p.position].name;
   const debt = game.debt;
@@ -195,7 +198,7 @@ export default function CenterConsole({
           {!isHuman && (
             <div className="flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-300">
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-indigo-400" />
-              {p.name} is thinking…
+              {p.isBot ? `${p.name} is thinking…` : `Waiting for ${p.name}…`}
             </div>
           )}
         </div>

@@ -1,239 +1,114 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import Board from "@/components/Board";
-import CenterConsole from "@/components/CenterConsole";
-import Lobby from "@/components/Lobby";
-import PlayerSidebar from "@/components/PlayerSidebar";
-import TurnClock from "@/components/TurnClock";
-import AuctionModal from "@/components/modals/AuctionModal";
-import CardModal from "@/components/modals/CardModal";
-import GameOverModal from "@/components/modals/GameOverModal";
-import PlayerDetailModal from "@/components/modals/PlayerDetailModal";
-import PropertyModal from "@/components/modals/PropertyModal";
-import TileInfoModal from "@/components/modals/TileInfoModal";
-import TradeModal, { type CounterDraft } from "@/components/modals/TradeModal";
-import TradeOfferModal from "@/components/modals/TradeOfferModal";
-import { useBotLoop } from "@/lib/useBotLoop";
-import { useGame } from "@/lib/useGame";
-import { useTokenAnimation } from "@/lib/useTokenAnimation";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { savePlayerId } from "@/lib/useRoom";
 
-const TURN_SECONDS = 180;
-const ACTIVE_PHASES = new Set([
-  "roll",
-  "jail",
-  "buyDecision",
-  "debt",
-  "card",
-  "manage",
-]);
+export default function LandingPage() {
+  const router = useRouter();
+  const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-export default function Home() {
-  const { screen, game, dispatch, startGame, reset } = useGame();
-  const { positions, animating } = useTokenAnimation(game);
-  const [paused, setPaused] = useState(false);
-  const [clockEpoch, setClockEpoch] = useState(0);
-  const [manageOpen, setManageOpen] = useState(false);
-  const [tradeOpen, setTradeOpen] = useState(false);
-  const [selectedTile, setSelectedTile] = useState<number | null>(null);
-  const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
-  const [counterDraft, setCounterDraft] = useState<CounterDraft | null>(null);
-
-  const pendingTrade = game?.pendingTrade ?? null;
-
-  useBotLoop(
-    game,
-    dispatch,
-    paused || animating || tradeOpen || !!pendingTrade || !!counterDraft,
-  );
-
-  const handleTimeout = useCallback(() => setPaused(true), []);
-
-  const togglePause = useCallback(() => {
-    if (paused) setClockEpoch((e) => e + 1);
-    setPaused(!paused);
-  }, [paused]);
-
-  const handleNewGame = useCallback(() => {
-    setPaused(false);
-    setManageOpen(false);
-    setTradeOpen(false);
-    setSelectedTile(null);
-    setSelectedPlayer(null);
-    setCounterDraft(null);
-    reset();
-  }, [reset]);
-
-  if (screen === "lobby" || !game) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4">
-        <Lobby onStart={startGame} />
-      </div>
-    );
-  }
-
-  const current = game.players[game.currentPlayerIndex];
-  const currentHumanId = !current.isBot ? current.id : null;
-  const humanId =
-    game.players.find((p) => !p.isBot && !p.bankrupt)?.id ?? null;
-  const clockActive =
-    game.settings.turnClock && !!currentHumanId && ACTIVE_PHASES.has(game.phase);
-  const clockPaused = paused || !!pendingTrade;
-
-  const startCounter = () => {
-    if (!pendingTrade) return;
-    const t = pendingTrade.proposal;
-    setCounterDraft({
-      counterOf: pendingTrade.id,
-      partnerId: t.proposerId,
-      giveCash: t.partnerCash,
-      getCash: t.proposerCash,
-      giveProps: t.partnerProperties,
-      getProps: t.proposerProperties,
-      givePardons: t.partnerPardons,
-      getPardons: t.proposerPardons,
-    });
-    setTradeOpen(true);
+  const createRoom = async () => {
+    const trimmed = name.trim();
+    if (!trimmed || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/rooms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: trimmed }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        code?: string;
+        playerId?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.code || !data.playerId) {
+        setError(data.error ?? "Could not create room");
+        return;
+      }
+      savePlayerId(data.code, data.playerId);
+      router.push(`/room/${data.code}`);
+    } catch {
+      setError("Network error");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  let auctionHumanId: string | null = null;
-  if (game.phase === "auction" && game.auction) {
-    const bidder = game.players.find((x) => x.id === game.auction!.currentBidderId);
-    auctionHumanId = bidder && !bidder.isBot ? bidder.id : null;
-  }
+  const joinRoom = () => {
+    const trimmed = code.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!trimmed) return;
+    router.push(`/room/${trimmed}`);
+  };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
-      <header className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
-        <h1 className="text-lg font-black tracking-tight">🎩 Monopoly</h1>
-        <div className="flex items-center gap-3">
-          {game.settings.turnClock && clockActive && (
-            <TurnClock
-              key={`${game.turnCount}-${game.currentPlayerIndex}-${clockEpoch}`}
-              seconds={TURN_SECONDS}
-              paused={clockPaused}
-              onExpire={handleTimeout}
-            />
-          )}
-          {humanId && game.phase !== "gameOver" && !pendingTrade && (
-            <button
-              onClick={() => {
-                setCounterDraft(null);
-                setTradeOpen(true);
-              }}
-              className="rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
-            >
-              🔁 Trade
-            </button>
-          )}
-          <button
-            onClick={togglePause}
-            className={
-              paused
-                ? "rounded-md bg-amber-500 px-3 py-1 text-sm font-bold text-slate-900 hover:bg-amber-400"
-                : "rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
-            }
-          >
-            {paused ? "▶ Resume" : "⏸ Pause"}
-          </button>
-          <button
-            onClick={handleNewGame}
-            className="rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
-          >
-            New Game
-          </button>
+    <div className="grid min-h-screen place-items-center bg-slate-950 p-4">
+      <div className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-100 shadow-2xl">
+        <div className="text-center">
+          <h1 className="text-3xl font-black tracking-tight">🎩 Monopoly</h1>
+          <p className="text-sm text-slate-400">Play privately with friends</p>
         </div>
-      </header>
 
-      <main className="flex flex-1 flex-col gap-4 p-4 lg:flex-row">
-        <div className="relative mx-auto w-full max-w-[min(100%,calc(100vh-120px))]">
-          <Board
-            game={game}
-            positions={positions}
-            onSelectTile={setSelectedTile}
-            center={
-              <CenterConsole
-                game={game}
-                dispatch={dispatch}
-                busy={animating}
-                paused={paused}
-                onOpenManage={() => setManageOpen(true)}
-                onOpenTrade={() => {
-                  if (pendingTrade) return;
-                  setCounterDraft(null);
-                  setTradeOpen(true);
-                }}
-              />
-            }
-          />
-          {paused && (
-            <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-xl bg-slate-950/60">
-              <div className="rounded-xl border border-amber-400/50 bg-slate-900/95 px-6 py-4 text-center shadow-2xl">
-                <div className="text-2xl font-black text-amber-300">⏸ Paused</div>
-                <div className="mt-1 text-xs text-slate-400">
-                  {game.settings.turnClock && clockActive
-                    ? "Timer stopped — press Resume to continue."
-                    : "Press Resume to continue."}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-        <aside className="w-full shrink-0 lg:w-80">
-          <PlayerSidebar game={game} onSelectPlayer={setSelectedPlayer} />
-        </aside>
-      </main>
-
-      {game.phase === "auction" && auctionHumanId && (
-        <AuctionModal game={game} dispatch={dispatch} humanId={auctionHumanId} />
-      )}
-      {game.phase === "card" && currentHumanId && game.drawnCard && (
-        <CardModal game={game} dispatch={dispatch} />
-      )}
-      {manageOpen && currentHumanId && (
-        <PropertyModal
-          game={game}
-          dispatch={dispatch}
-          playerId={currentHumanId}
-          onClose={() => setManageOpen(false)}
-        />
-      )}
-      {tradeOpen && humanId && (
-        <TradeModal
-          game={game}
-          dispatch={dispatch}
-          actorId={counterDraft && pendingTrade ? pendingTrade.awaiting : humanId}
-          initial={counterDraft}
-          onClose={() => {
-            setTradeOpen(false);
-            setCounterDraft(null);
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void createRoom();
           }}
+          maxLength={20}
+          placeholder="Your name"
+          className="w-full rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm outline-none focus:border-indigo-400"
         />
-      )}
-      {pendingTrade && !counterDraft && !tradeOpen && (
-        <TradeOfferModal
-          game={game}
-          dispatch={dispatch}
-          onCounter={startCounter}
-        />
-      )}
-      {selectedTile != null && (
-        <TileInfoModal
-          game={game}
-          tileIndex={selectedTile}
-          onClose={() => setSelectedTile(null)}
-        />
-      )}
-      {selectedPlayer && (
-        <PlayerDetailModal
-          game={game}
-          playerId={selectedPlayer}
-          onClose={() => setSelectedPlayer(null)}
-        />
-      )}
-      {game.phase === "gameOver" && (
-        <GameOverModal game={game} onPlayAgain={handleNewGame} />
-      )}
+
+        <button
+          onClick={() => void createRoom()}
+          disabled={busy || !name.trim()}
+          className="w-full rounded-xl bg-emerald-500 py-2.5 font-black text-white hover:bg-emerald-400 disabled:opacity-40"
+        >
+          {busy ? "Creating…" : "Create a room"}
+        </button>
+
+        {error && <p className="text-center text-xs text-rose-300">{error}</p>}
+
+        <div className="flex items-center gap-2 text-[11px] uppercase tracking-wide text-slate-500">
+          <span className="h-px flex-1 bg-slate-700" />
+          or join
+          <span className="h-px flex-1 bg-slate-700" />
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") joinRoom();
+            }}
+            maxLength={12}
+            placeholder="Room code e.g. 4u4hss"
+            className="min-w-0 flex-1 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 font-mono text-sm outline-none focus:border-indigo-400"
+          />
+          <button
+            onClick={joinRoom}
+            disabled={!code.trim()}
+            className="rounded-lg bg-indigo-500 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-400 disabled:opacity-40"
+          >
+            Join
+          </button>
+        </div>
+
+        <Link
+          href="/play"
+          className="text-center text-xs text-slate-400 underline hover:text-slate-200"
+        >
+          Play locally with bots (pass and play)
+        </Link>
+      </div>
     </div>
   );
 }

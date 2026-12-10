@@ -1,0 +1,244 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useState } from "react";
+import Board from "@/components/Board";
+import CenterConsole from "@/components/CenterConsole";
+import Lobby from "@/components/Lobby";
+import PlayerSidebar from "@/components/PlayerSidebar";
+import TurnClock from "@/components/TurnClock";
+import AuctionModal from "@/components/modals/AuctionModal";
+import CardModal from "@/components/modals/CardModal";
+import GameOverModal from "@/components/modals/GameOverModal";
+import PlayerDetailModal from "@/components/modals/PlayerDetailModal";
+import PropertyModal from "@/components/modals/PropertyModal";
+import TileInfoModal from "@/components/modals/TileInfoModal";
+import TradeModal, { type CounterDraft } from "@/components/modals/TradeModal";
+import TradeOfferModal from "@/components/modals/TradeOfferModal";
+import { useBotLoop } from "@/lib/useBotLoop";
+import { useGame } from "@/lib/useGame";
+import { useTokenAnimation } from "@/lib/useTokenAnimation";
+
+const TURN_SECONDS = 180;
+const ACTIVE_PHASES = new Set([
+  "roll",
+  "jail",
+  "buyDecision",
+  "debt",
+  "card",
+  "manage",
+]);
+
+export default function LocalPlayPage() {
+  const { screen, game, dispatch, startGame, reset } = useGame();
+  const { positions, animating } = useTokenAnimation(game);
+  const [paused, setPaused] = useState(false);
+  const [clockEpoch, setClockEpoch] = useState(0);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [tradeOpen, setTradeOpen] = useState(false);
+  const [selectedTile, setSelectedTile] = useState<number | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
+  const [counterDraft, setCounterDraft] = useState<CounterDraft | null>(null);
+
+  const pendingTrade = game?.pendingTrade ?? null;
+
+  useBotLoop(
+    game,
+    dispatch,
+    paused || animating || tradeOpen || !!pendingTrade || !!counterDraft,
+  );
+
+  const handleTimeout = useCallback(() => setPaused(true), []);
+
+  const togglePause = useCallback(() => {
+    if (paused) setClockEpoch((e) => e + 1);
+    setPaused(!paused);
+  }, [paused]);
+
+  const handleNewGame = useCallback(() => {
+    setPaused(false);
+    setManageOpen(false);
+    setTradeOpen(false);
+    setSelectedTile(null);
+    setSelectedPlayer(null);
+    setCounterDraft(null);
+    reset();
+  }, [reset]);
+
+  if (screen === "lobby" || !game) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-slate-950 p-4">
+        <Lobby onStart={startGame} />
+        <Link href="/" className="text-xs text-slate-400 underline hover:text-slate-200">
+          ← Online rooms
+        </Link>
+      </div>
+    );
+  }
+
+  const current = game.players[game.currentPlayerIndex];
+  const currentHumanId = !current.isBot ? current.id : null;
+  const humanId =
+    game.players.find((p) => !p.isBot && !p.bankrupt)?.id ?? null;
+  const clockActive =
+    game.settings.turnClock && !!currentHumanId && ACTIVE_PHASES.has(game.phase);
+  const clockPaused = paused || !!pendingTrade;
+
+  const startCounter = () => {
+    if (!pendingTrade) return;
+    const t = pendingTrade.proposal;
+    setCounterDraft({
+      counterOf: pendingTrade.id,
+      partnerId: t.proposerId,
+      giveCash: t.partnerCash,
+      getCash: t.proposerCash,
+      giveProps: t.partnerProperties,
+      getProps: t.proposerProperties,
+      givePardons: t.partnerPardons,
+      getPardons: t.proposerPardons,
+    });
+    setTradeOpen(true);
+  };
+
+  let auctionHumanId: string | null = null;
+  if (game.phase === "auction" && game.auction) {
+    const bidder = game.players.find((x) => x.id === game.auction!.currentBidderId);
+    auctionHumanId = bidder && !bidder.isBot ? bidder.id : null;
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
+      <header className="flex items-center justify-between border-b border-slate-800 px-4 py-2">
+        <h1 className="text-lg font-black tracking-tight">🎩 Monopoly</h1>
+        <div className="flex items-center gap-3">
+          {game.settings.turnClock && clockActive && (
+            <TurnClock
+              key={`${game.turnCount}-${game.currentPlayerIndex}-${clockEpoch}`}
+              seconds={TURN_SECONDS}
+              paused={clockPaused}
+              onExpire={handleTimeout}
+            />
+          )}
+          {humanId && game.phase !== "gameOver" && !pendingTrade && (
+            <button
+              onClick={() => {
+                setCounterDraft(null);
+                setTradeOpen(true);
+              }}
+              className="rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+            >
+              🔁 Trade
+            </button>
+          )}
+          <button
+            onClick={togglePause}
+            className={
+              paused
+                ? "rounded-md bg-amber-500 px-3 py-1 text-sm font-bold text-slate-900 hover:bg-amber-400"
+                : "rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+            }
+          >
+            {paused ? "▶ Resume" : "⏸ Pause"}
+          </button>
+          <button
+            onClick={handleNewGame}
+            className="rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+          >
+            New Game
+          </button>
+        </div>
+      </header>
+
+      <main className="flex flex-1 flex-col gap-4 p-4 lg:flex-row">
+        <div className="relative mx-auto w-full max-w-[min(100%,calc(100vh-120px))]">
+          <Board
+            game={game}
+            positions={positions}
+            onSelectTile={setSelectedTile}
+            center={
+              <CenterConsole
+                game={game}
+                dispatch={dispatch}
+                busy={animating}
+                paused={paused}
+                canControl={!current.isBot}
+                onOpenManage={() => setManageOpen(true)}
+                onOpenTrade={() => {
+                  if (pendingTrade) return;
+                  setCounterDraft(null);
+                  setTradeOpen(true);
+                }}
+              />
+            }
+          />
+          {paused && (
+            <div className="pointer-events-none absolute inset-0 z-30 grid place-items-center rounded-xl bg-slate-950/60">
+              <div className="rounded-xl border border-amber-400/50 bg-slate-900/95 px-6 py-4 text-center shadow-2xl">
+                <div className="text-2xl font-black text-amber-300">⏸ Paused</div>
+                <div className="mt-1 text-xs text-slate-400">
+                  {game.settings.turnClock && clockActive
+                    ? "Timer stopped — press Resume to continue."
+                    : "Press Resume to continue."}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        <aside className="w-full shrink-0 lg:w-80">
+          <PlayerSidebar game={game} onSelectPlayer={setSelectedPlayer} />
+        </aside>
+      </main>
+
+      {game.phase === "auction" && auctionHumanId && (
+        <AuctionModal game={game} dispatch={dispatch} humanId={auctionHumanId} />
+      )}
+      {game.phase === "card" && currentHumanId && game.drawnCard && (
+        <CardModal game={game} dispatch={dispatch} />
+      )}
+      {manageOpen && currentHumanId && (
+        <PropertyModal
+          game={game}
+          dispatch={dispatch}
+          playerId={currentHumanId}
+          onClose={() => setManageOpen(false)}
+        />
+      )}
+      {tradeOpen && humanId && (
+        <TradeModal
+          game={game}
+          dispatch={dispatch}
+          actorId={counterDraft && pendingTrade ? pendingTrade.awaiting : humanId}
+          initial={counterDraft}
+          onClose={() => {
+            setTradeOpen(false);
+            setCounterDraft(null);
+          }}
+        />
+      )}
+      {pendingTrade && !counterDraft && !tradeOpen && (
+        <TradeOfferModal
+          game={game}
+          dispatch={dispatch}
+          onCounter={startCounter}
+        />
+      )}
+      {selectedTile != null && (
+        <TileInfoModal
+          game={game}
+          tileIndex={selectedTile}
+          onClose={() => setSelectedTile(null)}
+        />
+      )}
+      {selectedPlayer && (
+        <PlayerDetailModal
+          game={game}
+          playerId={selectedPlayer}
+          onClose={() => setSelectedPlayer(null)}
+        />
+      )}
+      {game.phase === "gameOver" && (
+        <GameOverModal game={game} onPlayAgain={handleNewGame} />
+      )}
+    </div>
+  );
+}
