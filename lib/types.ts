@@ -105,6 +105,7 @@ export interface RoomSettings {
 }
 
 export type GamePhase =
+  | "lobby"
   | "roll"
   | "jail"
   | "buyDecision"

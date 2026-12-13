@@ -9,7 +9,8 @@ export default function TurnClock({
 }: {
   seconds: number;
   paused: boolean;
-  onExpire: () => void;
+  /** Omitted online: the server's alarm ends the turn, not the browser. */
+  onExpire?: () => void;
 }) {
   const [left, setLeft] = useState(seconds);
 
@@ -19,7 +20,7 @@ export default function TurnClock({
       setLeft((current) => {
         if (current <= 1) {
           window.clearInterval(id);
-          window.setTimeout(onExpire, 0);
+          if (onExpire) window.setTimeout(onExpire, 0);
           return 0;
         }
         return current - 1;

@@ -12,20 +12,41 @@ A Richup-style Monopoly board game built with **Next.js (App Router) + TypeScrip
 
 ### Online rooms
 
+Online play is served by a separate backend: a Cloudflare Worker with one **Durable Object**
+per room, reachable over a persistent WebSocket. See [`monopoly-backend`](https://github.com/shivaji43/monopoly-backend).
+
 1. Open `/`, enter your name, press **Create a room**.
 2. Share the link `https://<your-host>/room/<code>` with friends.
 3. Each friend opens the link, enters a name and joins.
 4. The **first player (host)** can:
    - toggle optional rules and starting cash,
-   - add bots,
    - press **Start Game**.
-5. Everyone else sees the board live (Server-Sent Events) and can only act on their own turn.
+5. Everyone else sees the board live over the WebSocket and can only act on their own turn.
 
-The server is authoritative: dice are rolled on the server, and every action is validated there
-(turn ownership, trade ownership, auctions, …).
+The backend is authoritative: dice are rolled there with a cryptographic RNG, and every action is
+validated there (turn ownership, affordability, trade ownership, auctions, …). The browser sends
+intent only — it never computes money, dice, or whose turn it is.
 
-Turn order is shuffled when the host starts the game. If a player's 3-minute turn clock
-runs out, the turn ends automatically and play passes to the next player (no manual pause needed).
+Turn order is shuffled when the host starts the game. A 90-second turn clock runs **in the Durable
+Object as an alarm**, so an idle turn ends even if every client disconnects. The browser only
+renders a countdown.
+
+Reconnects are automatic: the client stores a private `pid` in `localStorage`, resumes its seat on
+reconnect, and backs off 1s → 15s between attempts.
+
+#### Configuration
+
+```bash
+cp .env.example .env.local   # then edit the URLs
+```
+
+| Variable | Meaning |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Worker base URL, e.g. `https://monopoly-backend.you.workers.dev` |
+| `NEXT_PUBLIC_WS_URL` | Same host, `wss://` scheme |
+
+The Worker only accepts WebSocket upgrades from origins listed in its `ALLOWED_ORIGINS`, so add
+your deployed frontend URL there and redeploy the backend.
 
 ### Trades
 
@@ -35,41 +56,56 @@ runs out, the turn ends automatically and play passes to the next player (no man
   The server enforces this, so nobody can answer on someone else's behalf.
 - Offers are listed under **🔁 Trades** (right column on desktop, below the board on phones).
   Close the popup with ✕ to decide later — the offer stays in the list until you answer it.
-- Bots answer offers automatically (they accept when they receive at least as much value as
-  they give away).
 - An offer disappears on its own once it can no longer be honoured — for example when a city
   in the deal is sold or mortgaged, or the cash promised was spent.
 
+> Bots only exist in local pass-and-play (`/play`). Online rooms are humans only.
+
 ## Local development
 
+The frontend and the backend are separate projects and run side by side:
+
 ```bash
+# terminal 1 — game server
+cd monopoly-backend
 pnpm install
-pnpm dev          # http://localhost:3000
+pnpm wrangler d1 migrations apply monopoly --local
+pnpm dev                     # http://localhost:8787
+
+# terminal 2 — frontend
+pnpm install
+pnpm dev                     # http://localhost:3000
+```
+
+`.env.local` already points at `http://localhost:8787`. `http://localhost:3000` is in the
+backend's `ALLOWED_ORIGINS` by default.
+
+Useful checks:
+
+```bash
+pnpm lint
+pnpm build
 ```
 
 ## Deploying
 
-Rooms live in the server process memory, so the app must run as **one long-lived Node server**
-(with sticky sessions / a single instance). Serverless platforms that spin up isolated lambda
-instances per request (e.g. Vercel's default) will not keep rooms in sync.
+The frontend is now a normal static/serverless app — it holds no game state, so it can be hosted
+anywhere (Vercel, Netlify, Cloudflare Pages, a VPS…).
 
-Recommended hosts: **Railway, Render, Fly.io, a VPS, or any Docker host**.
+1. Deploy the backend (`monopoly-backend`): `pnpm wrangler deploy` there.
+2. Set `NEXT_PUBLIC_API_URL` / `NEXT_PUBLIC_WS_URL` in this app's hosting settings to the Worker
+   URLs (`https://…` and `wss://…`).
+3. Add this app's public origin to the backend's `ALLOWED_ORIGINS` and redeploy the backend.
 
 ### Docker
 
 ```bash
 docker build -t monopoly .
-docker run -p 3000:3000 monopoly
+docker run -p 3000:3000 -e NEXT_PUBLIC_API_URL=https://… -e NEXT_PUBLIC_WS_URL=wss://… monopoly
 ```
 
-### Railway / Render / Fly
-
-- Build command: `pnpm install --frozen-lockfile && pnpm build`
-- Start command: `pnpm start`
-- Instance count: **1** (scale up only with sticky sessions and shared storage)
-- Rooms expire automatically 6 hours after the last activity.
-
-Then send your friends `https://<host>/room/<code>`.
+`NEXT_PUBLIC_*` values are inlined at build time, so pass them as build arguments if you build the
+image yourself.
 
 ## Project structure
 
@@ -77,10 +113,12 @@ Then send your friends `https://<host>/room/<code>`.
 app/
   page.tsx                 landing (create / join room)
   room/[code]/             room page: join form → lobby → game
-  play/                    local hot-seat game
-  api/rooms/               room REST + SSE endpoints
+  play/                    local hot-seat game (with bots)
 components/                board, console, sidebar, modals
-lib/engine.ts              pure, deterministic game reducer
-lib/rooms.ts               server-side room store, bot loop, validation
+lib/config.ts              API / WebSocket base URLs
+lib/gameSocket.ts          reconnecting WebSocket client (pid, ping, backoff)
+lib/useOnlineGame.ts       room hook: { state, online, send, error, status }
+lib/wire.ts                server ⇄ client shapes and action translation
+lib/engine.ts              pure reducer (used by local /play only)
 lib/types.ts               shared domain types
 ```

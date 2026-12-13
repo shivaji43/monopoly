@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { savePlayerId } from "@/lib/useRoom";
+import { API_URL } from "@/lib/config";
 
 export default function LandingPage() {
   const router = useRouter();
@@ -18,22 +18,18 @@ export default function LandingPage() {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/rooms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
-      });
+      // The backend allocates the room; the seat is claimed on the first socket connect.
+      const res = await fetch(`${API_URL}/api/rooms`, { method: "POST" });
       const data = (await res.json().catch(() => ({}))) as {
         code?: string;
-        playerId?: string;
         error?: string;
       };
-      if (!res.ok || !data.code || !data.playerId) {
+      if (!res.ok || !data.code) {
         setError(data.error ?? "Could not create room");
         return;
       }
-      savePlayerId(data.code, data.playerId);
-      router.push(`/room/${data.code}`);
+      setName("");
+      router.push(`/room/${data.code}?name=${encodeURIComponent(trimmed)}`);
     } catch {
       setError("Network error");
     } finally {

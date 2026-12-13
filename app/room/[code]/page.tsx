@@ -3,7 +3,7 @@ import RoomClient from "./RoomClient";
 
 async function RoomLoader({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  return <RoomClient code={code.toLowerCase()} />;
+  return <RoomClient key={code.toLowerCase()} code={code.toLowerCase()} />;
 }
 
 export default function RoomPage({

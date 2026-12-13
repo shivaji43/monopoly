@@ -15,63 +15,54 @@ import PropertyModal from "@/components/modals/PropertyModal";
 import TileInfoModal from "@/components/modals/TileInfoModal";
 import TradeModal, { type CounterDraft } from "@/components/modals/TradeModal";
 import TradeOfferModal from "@/components/modals/TradeOfferModal";
-import type { RoomRequest, RoomSnapshot } from "@/lib/rooms";
-import type { GameAction, PendingTrade } from "@/lib/types";
+import type { GameAction, GameState, PendingTrade } from "@/lib/types";
 import { useTokenAnimation } from "@/lib/useTokenAnimation";
 import { useTradeInbox } from "@/lib/useTradeInbox";
+import type { WireState } from "@/lib/wire";
 
-const TURN_SECONDS = 180;
-const ACTIVE_PHASES = new Set([
-  "roll",
-  "jail",
-  "buyDecision",
-  "debt",
-  "card",
-  "manage",
-]);
+const TURN_SECONDS = 90;
+const ACTIVE_PHASES = new Set(["roll", "jail", "buyDecision", "debt", "card", "manage"]);
 
 export default function RoomGame({
-  snapshot,
-  meId,
-  onSend,
+  wire,
+  game,
+  seatId,
+  online,
+  onAction,
+  onCommand,
   error,
 }: {
-  snapshot: RoomSnapshot;
-  meId: string;
-  onSend: (request: RoomRequest) => void;
+  wire: WireState;
+  game: GameState;
+  seatId: string;
+  online: string[];
+  onAction: (action: GameAction) => void;
+  onCommand: (message: Record<string, unknown> & { t: string }) => void;
   error: string | null;
 }) {
-  const game = snapshot.game!;
   const { positions, animating } = useTokenAnimation(game);
-  const [clockEpoch, setClockEpoch] = useState(0);
   const [manageOpen, setManageOpen] = useState(false);
   const [tradeOpen, setTradeOpen] = useState(false);
   const [selectedTile, setSelectedTile] = useState<number | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<string | null>(null);
   const [counterDraft, setCounterDraft] = useState<CounterDraft | null>(null);
 
-  const paused = snapshot.paused;
-  const { incoming, outgoing, activeTrade, open: reviewTrade, dismiss } =
-    useTradeInbox(game, meId);
-  const current = game.players[game.currentPlayerIndex];
-  const me = game.players.find((p) => p.id === meId);
-  const myTurn = current?.id === meId;
-  const isHost = snapshot.hostId === meId;
-  const dispatch = useCallback(
-    (action: GameAction) => onSend({ kind: "game", action }),
-    [onSend],
+  const paused = wire.paused;
+  const isHost = wire.hostSeat === seatId;
+  const { incoming, outgoing, activeTrade, open: reviewTrade, dismiss } = useTradeInbox(
+    game,
+    seatId,
   );
+  const current = game.players[game.currentPlayerIndex];
+  const me = game.players.find((p) => p.id === seatId);
+  const myTurn = current?.id === seatId;
 
   const togglePause = useCallback(() => {
-    setClockEpoch((e) => e + 1);
-    onSend({ kind: "pause", paused: !paused });
-  }, [onSend, paused]);
+    onCommand({ t: "pause", paused: !paused });
+  }, [onCommand, paused]);
 
   const clockActive =
-    game.settings.turnClock &&
-    !!current &&
-    !current.isBot &&
-    ACTIVE_PHASES.has(game.phase);
+    game.settings.turnClock && !!current && !current.isBot && ACTIVE_PHASES.has(game.phase);
 
   const startCounter = (trade: PendingTrade) => {
     const t = trade.proposal;
@@ -88,8 +79,8 @@ export default function RoomGame({
     setTradeOpen(true);
   };
 
-  const auctionIsMine =
-    game.phase === "auction" && game.auction?.currentBidderId === meId;
+  const auctionIsMine = game.phase === "auction" && game.auction?.currentBidderId === seatId;
+  const onlineCount = game.players.filter((p) => online.includes(p.id)).length;
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
@@ -97,25 +88,19 @@ export default function RoomGame({
         <div className="flex items-center gap-3">
           <h1 className="text-lg font-black tracking-tight">🎩 Monopoly</h1>
           <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-xs text-slate-300">
-            /{snapshot.code}
+            /{wire.code}
           </span>
           {me && <span className="text-xs text-slate-400">as {me.name}</span>}
+          <span className="hidden text-xs text-slate-500 sm:inline">
+            {onlineCount}/{game.players.length} online
+          </span>
         </div>
         <div className="flex items-center gap-2">
           {game.settings.turnClock && clockActive && (
             <TurnClock
-              key={`${game.turnCount}-${game.currentPlayerIndex}-${clockEpoch}`}
+              key={`${game.turnCount}-${game.currentPlayerIndex}`}
               seconds={TURN_SECONDS}
               paused={paused}
-              onExpire={() =>
-                onSend({
-                  kind: "game",
-                  action: {
-                    type: "FORCE_END_TURN",
-                    turnToken: `${game.turnCount}-${game.currentPlayerIndex}`,
-                  },
-                })
-              }
             />
           )}
           <div className="hidden items-center gap-2 sm:flex">
@@ -130,16 +115,18 @@ export default function RoomGame({
                 🔁 Trade
               </button>
             )}
-            <button
-              onClick={togglePause}
-              className={
-                paused
-                  ? "rounded-md bg-amber-500 px-3 py-1 text-sm font-bold text-slate-900 hover:bg-amber-400"
-                  : "rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
-              }
-            >
-              {paused ? "▶ Resume" : "⏸ Pause"}
-            </button>
+            {isHost && game.phase !== "gameOver" && (
+              <button
+                onClick={togglePause}
+                className={
+                  paused
+                    ? "rounded-md bg-amber-500 px-3 py-1 text-sm font-bold text-slate-900 hover:bg-amber-400"
+                    : "rounded-md bg-slate-800 px-3 py-1 text-sm font-semibold text-slate-200 hover:bg-slate-700"
+                }
+              >
+                {paused ? "▶ Resume" : "⏸ Pause"}
+              </button>
+            )}
           </div>
         </div>
         <Link
@@ -151,9 +138,7 @@ export default function RoomGame({
       </header>
 
       {error && (
-        <div className="bg-rose-500/15 px-4 py-1 text-center text-xs text-rose-200">
-          {error}
-        </div>
+        <div className="bg-rose-500/15 px-4 py-1 text-center text-xs text-rose-200">{error}</div>
       )}
 
       <main className="flex flex-1 flex-col gap-2 p-1.5 sm:gap-4 sm:p-4 lg:flex-row">
@@ -165,11 +150,11 @@ export default function RoomGame({
             center={
               <CenterConsole
                 game={game}
-                dispatch={dispatch}
+                dispatch={onAction}
                 busy={animating}
                 paused={paused}
                 canControl={myTurn}
-                onTogglePause={togglePause}
+                onTogglePause={isHost ? togglePause : undefined}
                 onOpenManage={() => setManageOpen(true)}
                 onOpenTrade={() => {
                   setCounterDraft(null);
@@ -183,7 +168,7 @@ export default function RoomGame({
               <div className="rounded-xl border border-amber-400/50 bg-slate-900/95 px-6 py-4 text-center shadow-2xl">
                 <div className="text-2xl font-black text-amber-300">⏸ Paused</div>
                 <div className="mt-1 text-xs text-slate-400">
-                  Press Resume to continue.
+                  {isHost ? "Press Resume to continue." : "Waiting for the host to resume."}
                 </div>
               </div>
             </div>
@@ -196,7 +181,7 @@ export default function RoomGame({
             outgoing={outgoing}
             onReview={reviewTrade}
             onAccept={(t) =>
-              dispatch({
+              onAction({
                 type: "RESPOND_TRADE",
                 playerId: t.awaiting,
                 tradeId: t.id,
@@ -204,7 +189,7 @@ export default function RoomGame({
               })
             }
             onReject={(t) =>
-              dispatch({
+              onAction({
                 type: "RESPOND_TRADE",
                 playerId: t.awaiting,
                 tradeId: t.id,
@@ -218,24 +203,24 @@ export default function RoomGame({
       </main>
 
       {game.phase === "auction" && auctionIsMine && (
-        <AuctionModal game={game} dispatch={dispatch} humanId={meId} />
+        <AuctionModal game={game} dispatch={onAction} humanId={seatId} />
       )}
       {game.phase === "card" && game.drawnCard && (
-        <CardModal game={game} dispatch={dispatch} />
+        <CardModal game={game} dispatch={onAction} />
       )}
       {manageOpen && myTurn && (
         <PropertyModal
           game={game}
-          dispatch={dispatch}
-          playerId={meId}
+          dispatch={onAction}
+          playerId={seatId}
           onClose={() => setManageOpen(false)}
         />
       )}
       {tradeOpen && (
         <TradeModal
           game={game}
-          dispatch={dispatch}
-          actorId={meId}
+          dispatch={onAction}
+          actorId={seatId}
           initial={counterDraft}
           onClose={() => {
             setTradeOpen(false);
@@ -247,7 +232,7 @@ export default function RoomGame({
         <TradeOfferModal
           game={game}
           trade={activeTrade}
-          dispatch={dispatch}
+          dispatch={onAction}
           onCounter={() => startCounter(activeTrade)}
           onDismiss={dismiss}
         />
@@ -270,7 +255,7 @@ export default function RoomGame({
         <GameOverModal
           game={game}
           onPlayAgain={() => {
-            if (isHost) onSend({ kind: "lobby" });
+            if (isHost) onCommand({ t: "reset" });
           }}
         />
       )}
