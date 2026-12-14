@@ -80,6 +80,13 @@ export default function RoomGame({
   };
 
   const auctionIsMine = game.phase === "auction" && game.auction?.currentBidderId === seatId;
+  // A card can put a player who is not on turn into debt; they must still pay.
+  const debtorId = game.debt?.debtor;
+  const myDebtOffTurn = debtorId === seatId && !myTurn;
+  const creditorName = game.debt?.creditorId
+    ? (game.players.find((p) => p.id === game.debt!.creditorId)?.name ?? "another player")
+    : "the bank";
+  const canManage = myTurn || myDebtOffTurn;
   const onlineCount = game.players.filter((p) => online.includes(p.id)).length;
 
   return (
@@ -208,7 +215,7 @@ export default function RoomGame({
       {game.phase === "card" && game.drawnCard && (
         <CardModal game={game} dispatch={onAction} />
       )}
-      {manageOpen && myTurn && (
+      {manageOpen && canManage && (
         <PropertyModal
           game={game}
           dispatch={onAction}
@@ -237,6 +244,36 @@ export default function RoomGame({
           onDismiss={dismiss}
         />
       )}
+      {myDebtOffTurn && game.debt && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-rose-500/40 bg-slate-900/95 px-4 py-2">
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 text-sm">
+            <span className="font-semibold text-rose-200">
+              You owe ${game.debt.owed.toLocaleString()} to {creditorName}. Sell buildings,
+              mortgage, or declare bankruptcy.
+            </span>
+            <button
+              onClick={() => onAction({ type: "PAY_DEBT" })}
+              disabled={!!me && me.cash < game.debt.owed}
+              className="rounded-lg bg-emerald-500 px-3 py-1 font-bold text-white hover:bg-emerald-400 disabled:opacity-40"
+            >
+              Pay Debt
+            </button>
+            <button
+              onClick={() => setManageOpen(true)}
+              className="rounded-lg bg-slate-700 px-3 py-1 font-semibold text-slate-100 hover:bg-slate-600"
+            >
+              Manage
+            </button>
+            <button
+              onClick={() => onAction({ type: "DECLARE_BANKRUPTCY" })}
+              className="rounded-lg bg-rose-500 px-3 py-1 font-bold text-white hover:bg-rose-400"
+            >
+              Declare Bankruptcy
+            </button>
+          </div>
+        </div>
+      )}
+
       {selectedTile != null && (
         <TileInfoModal
           game={game}

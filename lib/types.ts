@@ -128,6 +128,8 @@ export interface DebtState {
   owed: number;
   creditorId: string | null; // null = bank
   reason: string;
+  /** Who must pay; a card can put a player who is not on turn into debt. */
+  debtor: string;
   /** Dice to use when exiting jail after forced fine payment */
   jailExitDice?: [number, number];
 }

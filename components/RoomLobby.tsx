@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { RoomSettings } from "@/lib/types";
-import type { WirePlayer } from "@/lib/wire";
+import type { AwaySeat, WirePlayer } from "@/lib/wire";
 import { cn } from "@/lib/utils";
 
 const CASH_OPTIONS = [500, 1000, 1500, 2000, 3000];
@@ -25,6 +25,7 @@ export default function RoomLobby({
   hostSeat,
   seatId,
   online,
+  away,
   onSend,
 }: {
   code: string;
@@ -33,10 +34,17 @@ export default function RoomLobby({
   hostSeat: string | null;
   seatId: string;
   online: string[];
+  away: AwaySeat[];
   onSend: (message: Record<string, unknown> & { t: string }) => void;
 }) {
   const isHost = hostSeat === seatId;
   const [copied, setCopied] = useState(false);
+  // Drives the countdown; the server owns the actual deadline.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
   const link =
     typeof window !== "undefined" ? `${window.location.origin}/room/${code}` : `/room/${code}`;
 
@@ -72,6 +80,10 @@ export default function RoomLobby({
         <div className="flex flex-col gap-1.5">
           {players.map((player) => {
             const connected = online.includes(player.seatId);
+            const awaySeat = away.find((a) => a.seatId === player.seatId);
+            const left = awaySeat ? Math.max(0, awaySeat.deadline - now) : 0;
+            const canGrant =
+              !!awaySeat && left <= 60_000 && !connected && player.seatId !== seatId;
             return (
               <div
                 key={player.seatId}
@@ -90,9 +102,18 @@ export default function RoomLobby({
                   {player.name}
                 </span>
                 {!connected && (
-                  <span className="rounded bg-slate-700 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">
-                    OFFLINE
+                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+                    RECONNECTING {Math.floor(left / 60000)}:{String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}
                   </span>
+                )}
+                {canGrant && (
+                  <button
+                    onClick={() => onSend({ t: "grant_time", seatId: player.seatId })}
+                    className="rounded bg-indigo-500 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-indigo-400"
+                    title="Give this player one more minute to return"
+                  >
+                    +1 min
+                  </button>
                 )}
                 {player.seatId === hostSeat && (
                   <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-bold text-indigo-300">
@@ -108,6 +129,11 @@ export default function RoomLobby({
             );
           })}
         </div>
+        {away.some((a) => a.seatId !== seatId) && (
+          <p className="mt-1 text-center text-[11px] text-amber-300/80">
+            Offline players are removed after 3 minutes unless someone grants extra time.
+          </p>
+        )}
       </div>
 
       <div className={cn("flex flex-col gap-1.5", !isHost && "opacity-60")}>

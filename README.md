@@ -32,7 +32,9 @@ Object as an alarm**, so an idle turn ends even if every client disconnects. The
 renders a countdown.
 
 Reconnects are automatic: the client stores a private `pid` in `localStorage`, resumes its seat on
-reconnect, and backs off 1s → 15s between attempts.
+reconnect, and backs off 1s → 15s between attempts. In the lobby a dropped player keeps their seat
+for 3 minutes (with a countdown for everyone), and the others can grant one extra minute late in
+the window before the seat is released.
 
 #### Configuration
 

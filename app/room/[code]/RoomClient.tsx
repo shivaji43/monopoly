@@ -7,7 +7,7 @@ import RoomLobby from "@/components/RoomLobby";
 import { useOnlineGame } from "@/lib/useOnlineGame";
 
 export default function RoomClient({ code }: { code: string }) {
-  const { state, wire, seatId, online, status, error, join, send, sendRaw } =
+  const { state, wire, seatId, online, away, status, error, join, send, sendRaw } =
     useOnlineGame(code);
   const initialName = useMemo(() => {
     if (typeof window === "undefined") return "";
@@ -119,6 +119,7 @@ export default function RoomClient({ code }: { code: string }) {
           hostSeat={wire.hostSeat}
           seatId={seatId}
           online={online}
+          away={away}
           onSend={sendRaw}
         />
       </div>

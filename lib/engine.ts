@@ -169,7 +169,7 @@ function charge(
   }
   const remaining = amount - canPay;
   if (remaining > 0) {
-    s.debt = { owed: remaining, creditorId, reason };
+    s.debt = { owed: remaining, creditorId, reason, debtor: payer.id };
     s.phase = "debt";
     log(
       s,

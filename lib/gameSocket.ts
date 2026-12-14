@@ -1,7 +1,7 @@
 "use client";
 
 import { WS_URL } from "./config";
-import type { ServerMessage, WireState } from "./wire";
+import type { AwaySeat, ServerMessage, WireState } from "./wire";
 
 export type SocketStatus = "connecting" | "open" | "reconnecting" | "closed";
 
@@ -23,7 +23,7 @@ function savePid(code: string, pid: string): void {
 export interface GameSocketHandlers {
   onWelcome: (message: Extract<ServerMessage, { t: "welcome" }>) => void;
   onState: (state: WireState) => void;
-  onPresence: (online: string[]) => void;
+  onPresence: (online: string[], away: AwaySeat[]) => void;
   onError: (reason: string) => void;
   onStatus: (status: SocketStatus) => void;
 }
@@ -112,7 +112,7 @@ export class GameSocket {
           this.handlers.onState(message.state);
           break;
         case "presence":
-          this.handlers.onPresence(message.online);
+          this.handlers.onPresence(message.online, message.away ?? []);
           break;
         case "error":
           this.handlers.onError(message.reason);

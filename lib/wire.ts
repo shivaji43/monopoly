@@ -64,6 +64,7 @@ export interface WireDebt {
   owed: number;
   creditor: string | null;
   reason: string;
+  debtor: string;
   jailExitDice?: [number, number];
 }
 
@@ -101,10 +102,15 @@ export interface WireState {
   pendingTrades: WirePendingTrade[];
 }
 
+export interface AwaySeat {
+  seatId: string;
+  deadline: number;
+}
+
 export type ServerMessage =
   | { t: "welcome"; pid: string; seatId: string | null; code: string }
   | { t: "state"; state: WireState }
-  | { t: "presence"; online: string[] }
+  | { t: "presence"; online: string[]; away: AwaySeat[] }
   | { t: "error"; reason: string };
 
 export type ClientMessage =
@@ -157,6 +163,7 @@ function toLegacyDebt(debt: WireDebt): DebtState {
     owed: debt.owed,
     creditorId: debt.creditor,
     reason: debt.reason,
+    debtor: debt.debtor,
     jailExitDice: debt.jailExitDice,
   };
 }

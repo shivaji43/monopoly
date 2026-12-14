@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GameSocket, type SocketStatus } from "./gameSocket";
 import type { GameAction, GameState, RoomSettings } from "./types";
-import { toGameState, toWireAction, type WireState } from "./wire";
+import { toGameState, toWireAction, type AwaySeat, type WireState } from "./wire";
 
 export interface OnlineGame {
   /** Game in the shape the board/components render. */
@@ -12,6 +12,7 @@ export interface OnlineGame {
   wire: WireState | null;
   seatId: string | null;
   online: string[];
+  away: AwaySeat[];
   status: SocketStatus;
   error: string | null;
   join: (name: string) => void;
@@ -24,6 +25,7 @@ export function useOnlineGame(code: string): OnlineGame {
   const [wire, setWire] = useState<WireState | null>(null);
   const [seatId, setSeatId] = useState<string | null>(null);
   const [online, setOnline] = useState<string[]>([]);
+  const [away, setAway] = useState<AwaySeat[]>([]);
   const [status, setStatus] = useState<SocketStatus>("connecting");
   const [error, setError] = useState<string | null>(null);
   const socketRef = useRef<GameSocket | null>(null);
@@ -35,7 +37,10 @@ export function useOnlineGame(code: string): OnlineGame {
         setWire(state);
         setError(null);
       },
-      onPresence: setOnline,
+      onPresence: (nextOnline, nextAway) => {
+        setOnline(nextOnline);
+        setAway(nextAway);
+      },
       onError: setError,
       onStatus: setStatus,
     });
@@ -68,7 +73,7 @@ export function useOnlineGame(code: string): OnlineGame {
 
   const state = useMemo(() => (wire ? toGameState(wire) : null), [wire]);
 
-  return { state, wire, seatId, online, status, error, join, send, sendRaw, clearError };
+  return { state, wire, seatId, online, away, status, error, join, send, sendRaw, clearError };
 }
 
 export type { RoomSettings };
