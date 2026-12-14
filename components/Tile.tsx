@@ -69,6 +69,19 @@ const MOBILE_NAME: Record<string, string> = {
   "Water Company": "Water Co",
   "Passing By": "Pass By",
   Vacation: "Vacay",
+  "Quebec City": "Quebec",
+  Bucharest: "Buchar.",
+  Birmingham: "Birming",
+  Cambridge: "Cambr.",
+  Yokohama: "Yokoh.",
+  Montreal: "Montr.",
+  Vancouver: "Vanc.",
+  Wallburg: "Wallb.",
+  Cologne: "Cologn",
+  Hamburg: "Hamb.",
+  Istanbul: "Istanb.",
+  "Los Angeles": "LA",
+  "New Delhi": "NewDel",
 };
 
 export default function Tile({
@@ -162,7 +175,7 @@ export default function Tile({
         ) : tile.type === "tax" ? (
           <>
             <span className="text-[10px] leading-none sm:text-[12px]">
-              {tile.taxKind === "income" ? "💸" : "💎"}
+              {tile.taxKind === "income" ? "💸" : tile.taxKind === "refund" ? "💰" : "💎"}
             </span>
             {nameLabel()}
           </>

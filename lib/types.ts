@@ -20,7 +20,7 @@ export type TileType =
   | "gotoJail"
   | "vacation";
 
-export type TaxKind = "income" | "luxury";
+export type TaxKind = "income" | "luxury" | "refund";
 
 export interface CityRent {
   /** Rent with no houses and no full set */
@@ -43,6 +43,8 @@ export interface TileData {
   mortgageValue?: number;
   rent?: CityRent;
   taxKind?: TaxKind;
+  /** Fixed amount for refund tiles (money paid to the player). */
+  amount?: number;
 }
 
 /** A selectable board. Comes from the server so every client agrees. */
