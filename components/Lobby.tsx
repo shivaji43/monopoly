@@ -99,6 +99,7 @@ export default function Lobby({
       teamId: toggles.teams ? i % 2 : null,
     }));
     onStart(finalPlayers, {
+      mapId: "classic",
       startingCash,
       x2Rent: toggles.x2Rent,
       evenBuild: toggles.evenBuild,

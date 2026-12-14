@@ -1,4 +1,5 @@
 import type {
+  GameMap,
   AuctionState,
   CardData,
   DebtState,
@@ -78,6 +79,7 @@ export interface WireMove {
 }
 
 export interface WireState {
+  map: GameMap;
   code: string;
   version: number;
   hostSeat: string | null;
@@ -196,6 +198,7 @@ export function toGameState(state: WireState): GameState {
       teamId: player.teamId,
     })),
     settings: state.settings,
+    map: state.map,
     currentPlayerIndex: state.currentPlayerIndex,
     dice: state.dice,
     lastDiceSum: state.lastDiceSum,

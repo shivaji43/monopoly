@@ -1,6 +1,7 @@
 import {
   AIRPORT_RENTS,
   BOARD_TILES,
+  CLASSIC_MAP,
   JAIL_INDEX,
   buildCardTape,
   shuffle,
@@ -43,6 +44,13 @@ export function ownerOf(s: GameState, tileIndex: number): PlayerState | null {
   );
 }
 
+/** City indices for a colour group on the active map. */
+export function mapCityIndices(game: GameState, country: string): number[] {
+  return game.map.tiles
+    .filter((t) => t.type === "city" && t.country === country)
+    .map((t) => t.index);
+}
+
 export function countryCityIndices(country: CountryId): number[] {
   return BOARD_TILES.filter(
     (t) => t.type === "city" && t.country === country,
@@ -59,11 +67,11 @@ function isTeammate(s: GameState, aId: string, bId: string): boolean {
 export function ownsFullSet(
   s: GameState,
   playerId: string,
-  country: CountryId,
+  country: string,
 ): boolean {
   const owner = s.players.find((p) => p.id === playerId);
   if (!owner) return false;
-  return countryCityIndices(country).every((idx) => {
+  return mapCityIndices(s, country).every((idx) => {
     const o = ownerOf(s, idx);
     if (!o) return false;
     if (o.id === playerId) return true;
@@ -1251,6 +1259,7 @@ export function createInitialState(
   const s: GameState = {
     players: structuredClone(seated),
     settings,
+    map: CLASSIC_MAP,
     currentPlayerIndex: 0,
     dice: [0, 0],
     lastDiceSum: 0,

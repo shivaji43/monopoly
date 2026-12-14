@@ -27,7 +27,7 @@ function OfferCard({
   onNegotiate: () => void;
 }) {
   const proposer = game.players.find((p) => p.id === trade.proposal.proposerId);
-  const { receive, give } = offerSides(trade);
+  const { receive, give } = offerSides(game.map.tiles, trade);
 
   return (
     <div className="rounded-lg border border-indigo-500/40 bg-slate-800/70 p-2">
@@ -132,7 +132,7 @@ export default function TradeInbox({
         <ul className="space-y-1 px-0.5">
           {outgoing.map((trade) => {
             const partner = game.players.find((p) => p.id === trade.awaiting);
-            const { receive } = offerSides(trade);
+            const { receive } = offerSides(game.map.tiles, trade);
             return (
               <li
                 key={trade.id}

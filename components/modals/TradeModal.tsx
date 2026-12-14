@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { BOARD_TILES } from "@/lib/board";
 import type { GameAction, GameState, PlayerState, TradeProposal } from "@/lib/types";
 import { cn, fmt } from "@/lib/utils";
 import Modal from "./Modal";
@@ -104,7 +103,7 @@ export default function TradeModal({
         <span className="text-xs text-slate-500">No tradeable properties</span>
       )}
       {items.map((idx) => {
-        const t = BOARD_TILES[idx];
+        const t = game.map.tiles[idx];
         const on = selected.includes(idx);
         return (
           <button

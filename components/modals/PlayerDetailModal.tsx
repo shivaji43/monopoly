@@ -1,22 +1,28 @@
 "use client";
 
-import { BOARD_TILES, COUNTRIES } from "@/lib/board";
-import { countryCityIndices, netWorth, ownsFullSet } from "@/lib/engine";
-import type { CountryId, GameState, PlayerState } from "@/lib/types";
+import { COUNTRIES } from "@/lib/board";
+import { mapCityIndices, netWorth, ownsFullSet } from "@/lib/engine";
+import type { GameState, PlayerState } from "@/lib/types";
 import { fmt } from "@/lib/utils";
 import Modal from "./Modal";
 
-function groupCities(player: PlayerState): [CountryId, number[]][] {
-  const map = new Map<CountryId, number[]>();
+function groupStyle(game: GameState, key: string, indices: number[]) {
+  if (key in COUNTRIES) return COUNTRIES[key as keyof typeof COUNTRIES];
+  const tile = game.map.tiles[indices[0]];
+  return { name: tile.name, flag: tile.flag ?? "📍", color: tile.color ?? "#94a3b8" };
+}
+
+function groupCities(game: GameState, player: PlayerState): [string, number[]][] {
+  const map = new Map<string, number[]>();
   for (const idx of player.properties) {
-    const tile = BOARD_TILES[idx];
+    const tile = game.map.tiles[idx];
     if (tile.type === "city" && tile.country) {
       if (!map.has(tile.country)) map.set(tile.country, []);
       map.get(tile.country)!.push(idx);
     }
   }
   return [...map.entries()].sort(
-    (a, b) => BOARD_TILES[a[1][0]].price! - BOARD_TILES[b[1][0]].price!,
+    (a, b) => (game.map.tiles[a[1][0]].price ?? 0) - (game.map.tiles[b[1][0]].price ?? 0),
   );
 }
 
@@ -32,9 +38,9 @@ export default function PlayerDetailModal({
   const p = game.players.find((x) => x.id === playerId);
   if (!p) return null;
 
-  const groups = groupCities(p);
+  const groups = groupCities(game, p);
   const specials = p.properties.filter((i) => {
-    const t = BOARD_TILES[i];
+    const t = game.map.tiles[i];
     return t.type === "airport" || t.type === "company";
   });
 
@@ -90,8 +96,8 @@ export default function PlayerDetailModal({
         ) : (
           <div className="flex flex-col gap-3">
             {groups.map(([country, indices]) => {
-              const c = COUNTRIES[country];
-              const all = countryCityIndices(country);
+              const c = groupStyle(game, country, indices);
+              const all = mapCityIndices(game, country);
               const owned = all.filter((i) => p.properties.includes(i)).length;
               const full = ownsFullSet(game, p.id, country);
               return (
@@ -105,7 +111,7 @@ export default function PlayerDetailModal({
                   </div>
                   <div className="flex flex-col gap-1">
                     {indices.map((idx) => {
-                      const t = BOARD_TILES[idx];
+                      const t = game.map.tiles[idx];
                       const b = p.buildings[idx] ?? 0;
                       const mortgaged = p.mortgaged.includes(idx);
                       const level =
@@ -140,7 +146,7 @@ export default function PlayerDetailModal({
                 </div>
                 <div className="flex flex-col gap-1">
                   {specials.map((idx) => {
-                    const t = BOARD_TILES[idx];
+                    const t = game.map.tiles[idx];
                     const mortgaged = p.mortgaged.includes(idx);
                     return (
                       <div

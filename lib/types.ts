@@ -45,6 +45,16 @@ export interface TileData {
   taxKind?: TaxKind;
 }
 
+/** A selectable board. Comes from the server so every client agrees. */
+export interface GameMap {
+  id: string;
+  name: string;
+  description: string;
+  side: number;
+  jailIndex: number;
+  tiles: TileData[];
+}
+
 export type CardDeck = "treasure" | "surprise";
 
 export type CardKind =
@@ -93,6 +103,7 @@ export interface PlayerState {
 }
 
 export interface RoomSettings {
+  mapId: string;
   startingCash: number;
   x2Rent: boolean;
   evenBuild: boolean;
@@ -153,6 +164,7 @@ export interface LastMove {
 export interface GameState {
   players: PlayerState[];
   settings: RoomSettings;
+  map: GameMap;
   currentPlayerIndex: number;
   dice: [number, number];
   lastDiceSum: number;

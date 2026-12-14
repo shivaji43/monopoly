@@ -1,6 +1,6 @@
 "use client";
 
-import { AIRPORT_RENTS, BOARD_TILES, COUNTRIES } from "@/lib/board";
+import { AIRPORT_RENTS, COUNTRIES } from "@/lib/board";
 import { ownerOf } from "@/lib/engine";
 import type { GameState } from "@/lib/types";
 import { fmt } from "@/lib/utils";
@@ -53,11 +53,14 @@ export default function TileInfoModal({
   tileIndex: number;
   onClose: () => void;
 }) {
-  const tile = BOARD_TILES[tileIndex];
+  const tile = game.map.tiles[tileIndex];
   const owner = ownerOf(game, tileIndex);
   const buildings = owner ? (owner.buildings[tileIndex] ?? 0) : 0;
   const mortgaged = owner ? owner.mortgaged.includes(tileIndex) : false;
-  const country = tile.country ? COUNTRIES[tile.country] : null;
+  const country =
+    tile.country && tile.country in COUNTRIES
+      ? COUNTRIES[tile.country as keyof typeof COUNTRIES]
+      : null;
 
   return (
     <Modal title={`${tile.flag ?? "📍"} ${tile.name}`} onClose={onClose}>

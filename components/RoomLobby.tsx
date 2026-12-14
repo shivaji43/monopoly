@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { API_URL } from "@/lib/config";
 import type { RoomSettings } from "@/lib/types";
 import type { AwaySeat, WirePlayer } from "@/lib/wire";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,14 @@ const TOGGLES: { key: keyof RoomSettings; label: string }[] = [
   { key: "teams", label: "Teams Mode" },
   { key: "turnClock", label: "Turn Clock" },
 ];
+
+interface MapSummary {
+  id: string;
+  name: string;
+  description: string;
+  tiles: number;
+  cities: number;
+}
 
 export default function RoomLobby({
   code,
@@ -40,7 +49,20 @@ export default function RoomLobby({
   const isHost = hostSeat === seatId;
   const [copied, setCopied] = useState(false);
   // Drives the countdown; the server owns the actual deadline.
+  const [maps, setMaps] = useState<MapSummary[]>([]);
   const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${API_URL}/api/maps`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { maps?: MapSummary[] } | null) => {
+        if (!cancelled && data?.maps) setMaps(data.maps);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
@@ -135,6 +157,36 @@ export default function RoomLobby({
           </p>
         )}
       </div>
+
+      {maps.length > 0 && (
+        <div className={cn("flex flex-col gap-1.5", !isHost && "opacity-60")}>
+          <span className="text-sm font-semibold">Map</span>
+          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+            {maps.map((map) => (
+              <button
+                key={map.id}
+                disabled={!isHost}
+                onClick={() => onSend({ t: "settings", settings: { mapId: map.id } })}
+                className={cn(
+                  "rounded-lg border px-2.5 py-2 text-left",
+                  settings.mapId === map.id
+                    ? "border-indigo-500 bg-indigo-500/15"
+                    : "border-slate-700 bg-slate-800/50",
+                )}
+                title={map.description}
+              >
+                <div className="text-xs font-bold">{map.name}</div>
+                <div className="text-[10px] text-slate-400">
+                  {map.tiles} tiles · {map.cities} cities
+                </div>
+              </button>
+            ))}
+          </div>
+          {!isHost && (
+            <p className="text-[11px] text-slate-500">Only the host can change the map.</p>
+          )}
+        </div>
+      )}
 
       <div className={cn("flex flex-col gap-1.5", !isHost && "opacity-60")}>
         <div className="flex items-center justify-between">

@@ -1,13 +1,12 @@
 "use client";
 
-import { BOARD_TILES, COUNTRIES } from "@/lib/board";
-import type { CountryId, GameState, PlayerState } from "@/lib/types";
+import type { GameState, PlayerState } from "@/lib/types";
 import { cn, fmt } from "@/lib/utils";
 
-function PropertyChips({ player }: { player: PlayerState }) {
-  const byCountry = new Map<CountryId, number[]>();
+function PropertyChips({ player, game }: { player: PlayerState; game: GameState }) {
+  const byCountry = new Map<string, number[]>();
   for (const idx of player.properties) {
-    const tile = BOARD_TILES[idx];
+    const tile = game.map.tiles[idx];
     if (tile.type === "city" && tile.country) {
       const key = tile.country;
       if (!byCountry.has(key)) byCountry.set(key, []);
@@ -15,7 +14,8 @@ function PropertyChips({ player }: { player: PlayerState }) {
     }
   }
   const sorted = [...byCountry.entries()].sort(
-    (a, b) => BOARD_TILES[a[1][0]].price! - BOARD_TILES[b[1][0]].price!,
+    (a, b) =>
+      (game.map.tiles[a[1][0]].price ?? 0) - (game.map.tiles[b[1][0]].price ?? 0),
   );
   return (
     <div className="flex flex-wrap gap-1">
@@ -23,23 +23,21 @@ function PropertyChips({ player }: { player: PlayerState }) {
         <span
           key={country}
           className="inline-flex items-center gap-0.5 rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold"
-          style={{ color: COUNTRIES[country].color }}
-          title={`${COUNTRIES[country].name}: ${indices
-            .map((i) => BOARD_TILES[i].name)
-            .join(", ")}`}
+          style={{ color: game.map.tiles[indices[0]].color }}
+          title={indices.map((i) => game.map.tiles[i].name).join(", ")}
         >
-          {COUNTRIES[country].flag}
+          {game.map.tiles[indices[0]].flag}
           {indices.length}
         </span>
       ))}
       {player.properties.filter(
-        (i) => BOARD_TILES[i].type === "airport" || BOARD_TILES[i].type === "company",
+        (i) => game.map.tiles[i].type === "airport" || game.map.tiles[i].type === "company",
       ).length > 0 && (
         <span className="rounded bg-slate-800 px-1 py-0.5 text-[9px] font-semibold text-slate-300">
           ✈️⚡
           {player.properties.filter(
             (i) =>
-              BOARD_TILES[i].type === "airport" || BOARD_TILES[i].type === "company",
+              game.map.tiles[i].type === "airport" || game.map.tiles[i].type === "company",
           ).length}
         </span>
       )}
@@ -111,7 +109,7 @@ export default function PlayerSidebar({
             </div>
             {!p.bankrupt && p.properties.length > 0 && (
               <div className="mt-1.5">
-                <PropertyChips player={p} />
+                <PropertyChips player={p} game={game} />
               </div>
             )}
           </button>

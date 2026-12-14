@@ -18,7 +18,7 @@ export default function TradeOfferModal({
   onDismiss: () => void;
 }) {
   const proposer = game.players.find((p) => p.id === trade.proposal.proposerId);
-  const { receive, give } = offerSides(trade);
+  const { receive, give } = offerSides(game.map.tiles, trade);
   const respond = (accept: boolean) =>
     dispatch({
       type: "RESPOND_TRADE",

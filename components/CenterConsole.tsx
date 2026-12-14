@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { BOARD_TILES } from "@/lib/board";
 import type { GameAction, GameState } from "@/lib/types";
 import { cn, fmt } from "@/lib/utils";
 import Dice from "./Dice";
@@ -41,7 +40,7 @@ export default function CenterConsole({
   const p = game.players[game.currentPlayerIndex];
   const isHuman = canControl;
   const phase = game.phase;
-  const tileName = BOARD_TILES[p.position].name;
+  const tileName = game.map.tiles[p.position].name;
   const debt = game.debt;
   const locked = busy || paused;
   const chat = game.log
@@ -157,10 +156,10 @@ export default function CenterConsole({
             <div className="flex flex-col gap-1.5">
               <button
                 onClick={() => dispatch({ type: "BUY_PROPERTY" })}
-                disabled={locked || p.cash < (BOARD_TILES[game.pendingTileIndex].price ?? 0)}
+                disabled={locked || p.cash < (game.map.tiles[game.pendingTileIndex].price ?? 0)}
                 className={cn(btn, "bg-emerald-500 hover:bg-emerald-400")}
               >
-                Buy for {fmt(BOARD_TILES[game.pendingTileIndex].price ?? 0)}
+                Buy for {fmt(game.map.tiles[game.pendingTileIndex].price ?? 0)}
               </button>
               <button
                 onClick={() => dispatch({ type: "DECLINE_BUY" })}

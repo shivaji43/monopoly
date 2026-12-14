@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { BOARD_TILES } from "@/lib/board";
 import type { GameAction, GameState } from "@/lib/types";
 import { cn, fmt } from "@/lib/utils";
 import Modal from "./Modal";
@@ -19,7 +18,7 @@ export default function AuctionModal({
   const [amount, setAmount] = useState<number | "">("");
   if (!a) return null;
 
-  const tile = BOARD_TILES[a.tileIndex];
+  const tile = game.map.tiles[a.tileIndex];
   const human = game.players.find((p) => p.id === humanId)!;
   const myTurn = a.currentBidderId === humanId;
   const minBid = Math.max(2, a.highestBid + 1);

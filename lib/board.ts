@@ -94,6 +94,15 @@ export const BOARD_TILES: TileData[] = [
 
 export const TILE_BY_INDEX: TileData[] = BOARD_TILES;
 
+export const CLASSIC_MAP = {
+  id: "classic",
+  name: "Classic World Tour",
+  description: "The original 40-tile board.",
+  side: 11,
+  jailIndex: 10,
+  tiles: BOARD_TILES,
+};
+
 export const BOARD_SIZE = 11;
 
 /** Maps a tile index to its {row, col} position on the 11x11 grid. */
