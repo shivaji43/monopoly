@@ -9,7 +9,6 @@ import PlayerSidebar from "@/components/PlayerSidebar";
 import TradeInbox from "@/components/TradeInbox";
 import TurnClock from "@/components/TurnClock";
 import AuctionModal from "@/components/modals/AuctionModal";
-import CardModal from "@/components/modals/CardModal";
 import GameOverModal from "@/components/modals/GameOverModal";
 import PlayerDetailModal from "@/components/modals/PlayerDetailModal";
 import PropertyModal from "@/components/modals/PropertyModal";
@@ -218,9 +217,6 @@ export default function LocalPlayPage() {
 
       {game.phase === "auction" && auctionHumanId && (
         <AuctionModal game={game} dispatch={dispatch} humanId={auctionHumanId} />
-      )}
-      {game.phase === "card" && currentHumanId && game.drawnCard && (
-        <CardModal game={game} dispatch={dispatch} />
       )}
       {manageOpen && currentHumanId && (
         <PropertyModal

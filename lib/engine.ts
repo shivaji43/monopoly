@@ -432,11 +432,23 @@ function landOn(s: GameState, p: PlayerState): boolean {
       case "surprise": {
         const card = drawNextCard(s, tile.type);
         s.drawnCard = card;
-        s.phase = "card";
         cardDrawn = true;
-        log(s, `${p.name} draws a ${tile.type} card.`, "info");
-        if (applyCardEffects(s, p, card)) continue;
-        return true;
+        log(
+          s,
+          `${p.name} draws ${tile.type === "treasure" ? "Treasure" : "Surprise"}: ${card.text}`,
+          card.kind === "pay" || card.kind === "payToPlayers" || card.kind === "payPerBuilding"
+            ? "bad"
+            : card.kind === "goToJail"
+              ? "bad"
+              : "good",
+        );
+        const moved = applyCardEffects(s, p, card);
+        if (s.phase === "debt") return true;
+        s.drawnCard = null;
+        if (moved) continue;
+        if (p.inJail) endTurn(s);
+        else continueTurn(s);
+        return false;
       }
       case "gotoJail": {
         sendToJail(s, p);

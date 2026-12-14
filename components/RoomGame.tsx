@@ -8,7 +8,6 @@ import PlayerSidebar from "@/components/PlayerSidebar";
 import TradeInbox from "@/components/TradeInbox";
 import TurnClock from "@/components/TurnClock";
 import AuctionModal from "@/components/modals/AuctionModal";
-import CardModal from "@/components/modals/CardModal";
 import GameOverModal from "@/components/modals/GameOverModal";
 import PlayerDetailModal from "@/components/modals/PlayerDetailModal";
 import PropertyModal from "@/components/modals/PropertyModal";
@@ -211,9 +210,6 @@ export default function RoomGame({
 
       {game.phase === "auction" && auctionIsMine && (
         <AuctionModal game={game} dispatch={onAction} humanId={seatId} />
-      )}
-      {game.phase === "card" && game.drawnCard && (
-        <CardModal game={game} dispatch={onAction} />
       )}
       {manageOpen && canManage && (
         <PropertyModal

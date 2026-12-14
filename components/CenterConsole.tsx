@@ -196,16 +196,6 @@ export default function CenterConsole({
             </div>
           )}
 
-          {phase === "card" && isHuman && (
-            <button
-              onClick={() => dispatch({ type: "DISMISS_CARD" })}
-              disabled={locked}
-              className={cn(btn, "bg-indigo-500 hover:bg-indigo-400")}
-            >
-              OK
-            </button>
-          )}
-
           {!isHuman && (
             <div className="flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-300">
               <span className="h-3 w-3 animate-spin rounded-full border-2 border-slate-500 border-t-indigo-400" />
@@ -241,8 +231,9 @@ export default function CenterConsole({
           <div
             key={entry.id}
             className={cn(
-              "truncate py-[1px]",
-              i === 0 && "font-semibold",
+              "py-[1px]",
+              // the newest line (often a card) may wrap so its full text is readable
+              i === 0 ? "line-clamp-3 font-semibold" : "truncate",
               entry.tone === "good" && "text-emerald-300",
               entry.tone === "bad" && "text-rose-300",
               entry.tone === "neutral" && "text-slate-400",
