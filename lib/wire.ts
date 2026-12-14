@@ -134,9 +134,12 @@ function toLegacyTrade(trade: WireTrade): TradeProposal {
   };
 }
 
-function toWireTrade(trade: TradeProposal): WireTrade {
+/**
+ * Outgoing trade payload. `from` is deliberately omitted: the server stamps the
+ * sender from the socket, and its schema rejects unknown fields.
+ */
+function toWireTrade(trade: TradeProposal): Omit<WireTrade, "from"> {
   return {
-    from: trade.proposerId,
     to: trade.partnerId,
     giveCash: trade.proposerCash,
     getCash: trade.partnerCash,
